@@ -814,13 +814,22 @@ LONG WINAPI UnhandledFilter(_EXCEPTION_POINTERS* pExceptionInfo)
 	//    BuildStackTrace(pExceptionInfo);
 	*pExceptionInfo->ContextRecord = save;
 
-    if (Debug.get_crashhandler())
-        Debug.get_crashhandler()();
+	if (pExceptionInfo->ExceptionRecord)
+	{
+		Msg("Unhandled exception 0x%08X at address 0x%p",
+			pExceptionInfo->ExceptionRecord->ExceptionCode,
+			pExceptionInfo->ExceptionRecord->ExceptionAddress);
+	}
 
 	if (shared_str_initialized)
 		Msg("stack trace:\n");
 
-    LogStackTrace(nullptr, true);
+	LogStackTrace(nullptr, true);
+	xrLogger::FlushLog();
+
+	if (Debug.get_crashhandler())
+		Debug.get_crashhandler()();
+	xrLogger::FlushLog();
 
 	if (!IsDebuggerPresent())
 	{
