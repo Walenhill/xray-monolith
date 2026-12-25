@@ -124,6 +124,38 @@ void LogStackTrace(LPCSTR header = nullptr, bool printStack = false)
     }
 }
 
+static void LogExceptionCallstack(const CONTEXT* ctx)
+{
+    if (!shared_str_initialized)
+        return;
+
+    printLuaStack();
+    Msg("\n");
+    auto s = xr_StackWalker();
+    if (!ctx)
+    {
+        s.ShowCallstack();
+        return;
+    }
+
+    CONTEXT walk_ctx = *ctx;
+#ifdef _M_X64
+    Msg("Exception context: RIP=0x%016llX RSP=0x%016llX RBP=0x%016llX",
+        (unsigned long long)walk_ctx.Rip,
+        (unsigned long long)walk_ctx.Rsp,
+        (unsigned long long)walk_ctx.Rbp);
+    // Unwind past call-to-null so StackWalk64 resolves the real caller frame.
+    if (walk_ctx.Rip == 0 && walk_ctx.Rsp != 0 && !IsBadReadPtr((const void*)walk_ctx.Rsp, sizeof(DWORD64)))
+    {
+        DWORD64 ret_addr = *(const DWORD64*)walk_ctx.Rsp;
+        Msg("Call-to-null return address on stack: 0x%016llX", (unsigned long long)ret_addr);
+        walk_ctx.Rip = ret_addr;
+        walk_ctx.Rsp += sizeof(DWORD64);
+    }
+#endif
+    s.ShowCallstack(GetCurrentThread(), &walk_ctx);
+}
+
 void xrDebug::gather_info(const char* expression, const char* description, const char* argument0, const char* argument1,
                           const char* file, int line, const char* function, LPSTR assertion_info,
                           u32 const assertion_info_size)
@@ -824,7 +856,7 @@ LONG WINAPI UnhandledFilter(_EXCEPTION_POINTERS* pExceptionInfo)
 	if (shared_str_initialized)
 		Msg("stack trace:\n");
 
-	LogStackTrace(nullptr, true);
+	LogExceptionCallstack(pExceptionInfo ? pExceptionInfo->ContextRecord : nullptr);
 	xrLogger::FlushLog();
 
 	if (Debug.get_crashhandler())
