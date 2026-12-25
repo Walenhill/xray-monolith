@@ -1,0 +1,128 @@
+name: Zone OS Engine Build (DX11-AVX)
+
+on:
+  push:
+    branches: [ "zone-os-mt" ]
+  workflow_dispatch:
+    inputs:
+      build_profiled:
+        description: "Also build ProfiledDX11 (Tracy instrumentation)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zone-os-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SOLUTION_FILE_PATH: src/engine-vs2026.sln
+  PACK_GAMEDATA_NAME: 00_modded_exes_gamedata.db0
+
+jobs:
+  build:
+    name: Build DX11-AVX + Pack Gamedata
+    runs-on: windows-2025-vs2026
+
+    steps:
+      - name: Configure Pagefile
+        uses: al-cheb/configure-pagefile-action@v1.3
+        with:
+          minimum-size: 8GB
+          maximum-size: 8GB
+          disk-root: "C:"
+
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+
+      - name: Init submodules
+        uses: snickerbockers/submodules-init@v4
+
+      - name: Setup MSBuild (VS 2026)
+        uses: microsoft/setup-msbuild@v3
+        with:
+          vs-version: '[18.0, 19.0)'
+          msbuild-architecture: "x64"
+
+      - name: Build DX11-AVX
+        shell: pwsh
+        run: |
+          msbuild /m /p:Configuration=DX11-AVX /p:Platform=x64 ${{ env.SOLUTION_FILE_PATH }}
+
+      - name: Build ProfiledDX11 (optional Tracy)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_profiled }}
+        shell: pwsh
+        run: |
+          msbuild /m /p:Configuration=ProfiledDX11 /p:Platform=x64 ${{ env.SOLUTION_FILE_PATH }}
+
+      - name: Pack 00_modded_exes_gamedata.db0
+        shell: pwsh
+        run: |
+          New-Item -Path "./compressor/gamedata" -ItemType Directory -Force | Out-Null
+          Copy-Item -Path "./gamedata/*" -Destination "./compressor/gamedata" -Recurse -Force
+          Push-Location "./compressor"
+          Start-Process -FilePath "./! compress_gamedata.cmd" -Wait -NoNewWindow
+          if (-not (Test-Path "./gamedata.db0")) {
+            throw "xrCompress did not produce gamedata.db0"
+          }
+          Move-Item -Path "./gamedata.db0" -Destination "./${{ env.PACK_GAMEDATA_NAME }}" -Force
+          Pop-Location
+
+      - name: Stage release artifacts
+        shell: pwsh
+        run: |
+          New-Item -Path "./dist/bin" -ItemType Directory -Force | Out-Null
+          New-Item -Path "./dist/db/mods" -ItemType Directory -Force | Out-Null
+          New-Item -Path "./dist_pdb" -ItemType Directory -Force | Out-Null
+
+          $exes = Get-ChildItem -Path "./_build/_game/bin_dbg" -Filter "*.exe" -ErrorAction Stop
+          if ($exes.Count -eq 0) {
+            throw "No .exe produced in _build/_game/bin_dbg"
+          }
+          Copy-Item -Path "./_build/_game/bin_dbg/*.exe" -Destination "./dist/bin/" -Force
+
+          Get-ChildItem -Path "./_build/_game/bin_dbg" -Filter "*.dll" -ErrorAction SilentlyContinue |
+            ForEach-Object { Copy-Item -Path $_.FullName -Destination "./dist/bin/" -Force }
+
+          Get-ChildItem -Path "./src/lib" -Filter "sl.*.dll" -ErrorAction SilentlyContinue |
+            ForEach-Object { Copy-Item -Path $_.FullName -Destination "./dist/bin/" -Force }
+
+          Copy-Item -Path "./compressor/${{ env.PACK_GAMEDATA_NAME }}" -Destination "./dist/db/mods/" -Force
+
+          $pdbs = Get-ChildItem -Path "./_build/_game/bin_dbg" -Filter "*.pdb" -ErrorAction SilentlyContinue
+          if ($pdbs.Count -gt 0) {
+            Compress-Archive -Path "./_build/_game/bin_dbg/*.pdb" -DestinationPath "./dist_pdb/zone-os-dx11-avx-pdb.zip" -Force
+          }
+
+          @(
+            "repo=${{ github.repository }}"
+            "branch=${{ github.ref_name }}"
+            "sha=${{ github.sha }}"
+            "run_id=${{ github.run_id }}"
+            "built_at=$(Get-Date -Format 'yyyy-MM-ddTHH:mm:ssZ')"
+            "profiled=${{ github.event_name == 'workflow_dispatch' && inputs.build_profiled }}"
+          ) | Set-Content -Path "./dist/BUILD_INFO.txt" -Encoding UTF8
+
+          Get-ChildItem -Path "./dist" -Recurse | Format-Table FullName, Length -AutoSize
+
+      - name: Upload Engine Bundle
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: zone-os-dx11-avx
+          path: ./dist/
+          if-no-files-found: "error"
+          retention-days: 7
+
+      - name: Upload PDB Symbols
+        uses: actions/upload-artifact@v4.6.0
+        with:
+          name: zone-os-dx11-avx-pdb
+          path: ./dist_pdb/
+          if-no-files-found: "warn"
+          retention-days: 3
