@@ -753,7 +753,6 @@ public:
 	virtual void Status(TStatus& S)
 	{
 		CCC_Integer::Status(S);
-		apply();
 	}
 };
 
@@ -788,7 +787,6 @@ public:
 	virtual void Status(TStatus& S)
 	{
 		CCC_Float::Status(S);
-		apply();
 	}
 };
 
