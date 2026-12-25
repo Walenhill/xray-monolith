@@ -2,6 +2,7 @@
 #define	dx10SamplerStateCache_included
 #pragma once
 
+#include <atomic>
 
 class dx10SamplerStateCache
 {
@@ -45,12 +46,15 @@ private:
 	struct StateRecord
 	{
 		u32 m_crc;
-		IDeviceState* m_pState;
+		StateDecs m_baseDesc;
+		IDeviceState* m_pStateNoAniso;
+		IDeviceState* m_pStateAniso;
 	};
 
 private:
 	void CreateState(StateDecs desc, IDeviceState** ppIState);
-	SHandle FindState(const StateDecs& desc, u32 StateCRC);
+	void BuildPairLocked(StateRecord& rec);
+	SHandle FindStateLocked(const StateDecs& baseDesc, u32 StateCRC) const;
 
 	void PrepareSamplerStates(
 		HArray& samplers,
@@ -62,8 +66,13 @@ private:
 
 	//	Private data
 private:
+#ifdef USE_DX11
+	mutable xrSRWLock m_state_lock;
+#endif
 	//	This must be cleared on device destroy
 	xr_vector<StateRecord> m_StateArray;
+	//	Keep superseded COM states alive until device teardown so in-flight deferred contexts never see freed pointers
+	xr_vector<IDeviceState*> m_RetiredStates;
 
 	SHandle m_aPSSamplers[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
 	SHandle m_aVSSamplers[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
@@ -74,8 +83,9 @@ private:
 	SHandle m_aCSSamplers[D3D_COMMONSHADER_SAMPLER_SLOT_COUNT];
 #endif
 
-	u32 m_uiMaxAnisotropy;
-	float m_uiMipLODBias;	
+	std::atomic<bool> m_bAnisoActive;
+	std::atomic<u32> m_uiConfiguredAniso;
+	float m_uiMipLODBias;
 };
 
 extern dx10SamplerStateCache SSManager;
