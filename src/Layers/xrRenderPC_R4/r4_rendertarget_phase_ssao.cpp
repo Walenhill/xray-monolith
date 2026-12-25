@@ -234,8 +234,9 @@ void CRenderTarget::phase_ssfx_ao()
 	dxRenderDeviceRender::Instance().Vertex.Unlock(4, g_combine->vb_stride);
 
 	// Draw COLOR
+	const bool two_blur_pairs = (ps_r2_ssfx_ao_blur_passes >= 2);
 	RCache.set_Element(s_ssfx_ao->E[1]);
-	RCache.set_c("blur_setup", ps_ssfx_ao.x, 0.25f, scale_X, scale_Y);
+	RCache.set_c("blur_setup", ps_ssfx_ao.x, two_blur_pairs ? 0.25f : 0.5f, scale_X, scale_Y);
 	RCache.set_c("ao_setup", ps_ssfx_ao);
 	RCache.set_Geometry(g_combine);
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
@@ -256,51 +257,53 @@ void CRenderTarget::phase_ssfx_ao()
 
 	// Draw COLOR
 	RCache.set_Element(s_ssfx_ao->E[2]);
-	RCache.set_c("blur_setup", 1, 0.5f, scale_X, scale_Y);
+	RCache.set_c("blur_setup", 1, two_blur_pairs ? 0.5f : 1.0f, scale_X, scale_Y);
 	RCache.set_c("ao_setup", ps_ssfx_ao);
 	RCache.set_Geometry(g_combine);
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
+	if (two_blur_pairs)
+	{
+		// BLUR PHASE 3 //////////////////////////////////////////////////////////
+		u_setrt(RCache, rt_ssfx_temp3, 0, 0, 0);
+		RCache.set_CullMode(CULL_NONE);
+		RCache.set_Stencil(FALSE);
 
-	// BLUR PHASE 3 //////////////////////////////////////////////////////////
-	u_setrt(RCache, rt_ssfx_temp3, 0, 0, 0);
-	RCache.set_CullMode(CULL_NONE);
-	RCache.set_Stencil(FALSE);
+		// Fill vertex buffer
+		pv = (FVF::TL*)dxRenderDeviceRender::Instance().Vertex.Lock(4, g_combine->vb_stride, Offset);
+		pv->set(0, h, d_Z, d_W, C, p0.x, p1.y); pv++;
+		pv->set(0, 0, d_Z, d_W, C, p0.x, p0.y); pv++;
+		pv->set(w, h, d_Z, d_W, C, p1.x, p1.y); pv++;
+		pv->set(w, 0, d_Z, d_W, C, p1.x, p0.y); pv++;
+		dxRenderDeviceRender::Instance().Vertex.Unlock(4, g_combine->vb_stride);
 
-	// Fill vertex buffer
-	pv = (FVF::TL*)dxRenderDeviceRender::Instance().Vertex.Lock(4, g_combine->vb_stride, Offset);
-	pv->set(0, h, d_Z, d_W, C, p0.x, p1.y); pv++;
-	pv->set(0, 0, d_Z, d_W, C, p0.x, p0.y); pv++;
-	pv->set(w, h, d_Z, d_W, C, p1.x, p1.y); pv++;
-	pv->set(w, 0, d_Z, d_W, C, p1.x, p0.y); pv++;
-	dxRenderDeviceRender::Instance().Vertex.Unlock(4, g_combine->vb_stride);
+		// Draw COLOR
+		RCache.set_Element(s_ssfx_ao->E[1]);
+		RCache.set_c("blur_setup", 1, 0.75f, scale_X, scale_Y);
+		RCache.set_c("ao_setup", ps_ssfx_ao);
+		RCache.set_Geometry(g_combine);
+		RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
 
-	// Draw COLOR
-	RCache.set_Element(s_ssfx_ao->E[1]);
-	RCache.set_c("blur_setup", 1, 0.75f, scale_X, scale_Y);
-	RCache.set_c("ao_setup", ps_ssfx_ao);
-	RCache.set_Geometry(g_combine);
-	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+		// BLUR PHASE 4 //////////////////////////////////////////////////////////
+		u_setrt(RCache, rt_ssfx_temp, 0, 0, 0);
+		RCache.set_CullMode(CULL_NONE);
+		RCache.set_Stencil(FALSE);
 
-	// BLUR PHASE 4 //////////////////////////////////////////////////////////
-	u_setrt(RCache, rt_ssfx_temp, 0, 0, 0);
-	RCache.set_CullMode(CULL_NONE);
-	RCache.set_Stencil(FALSE);
+		// Fill vertex buffer
+		pv = (FVF::TL*)dxRenderDeviceRender::Instance().Vertex.Lock(4, g_combine->vb_stride, Offset);
+		pv->set(0, h, d_Z, d_W, C, p0.x, p1.y); pv++;
+		pv->set(0, 0, d_Z, d_W, C, p0.x, p0.y); pv++;
+		pv->set(w, h, d_Z, d_W, C, p1.x, p1.y); pv++;
+		pv->set(w, 0, d_Z, d_W, C, p1.x, p0.y); pv++;
+		dxRenderDeviceRender::Instance().Vertex.Unlock(4, g_combine->vb_stride);
 
-	// Fill vertex buffer
-	pv = (FVF::TL*)dxRenderDeviceRender::Instance().Vertex.Lock(4, g_combine->vb_stride, Offset);
-	pv->set(0, h, d_Z, d_W, C, p0.x, p1.y); pv++;
-	pv->set(0, 0, d_Z, d_W, C, p0.x, p0.y); pv++;
-	pv->set(w, h, d_Z, d_W, C, p1.x, p1.y); pv++;
-	pv->set(w, 0, d_Z, d_W, C, p1.x, p0.y); pv++;
-	dxRenderDeviceRender::Instance().Vertex.Unlock(4, g_combine->vb_stride);
-
-	// Draw COLOR
-	RCache.set_Element(s_ssfx_ao->E[2]);
-	RCache.set_c("blur_setup", 1, 1.0f, scale_X, scale_Y);
-	RCache.set_c("ao_setup", ps_ssfx_ao);
-	RCache.set_Geometry(g_combine);
-	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+		// Draw COLOR
+		RCache.set_Element(s_ssfx_ao->E[2]);
+		RCache.set_c("blur_setup", 1, 1.0f, scale_X, scale_Y);
+		RCache.set_c("ao_setup", ps_ssfx_ao);
+		RCache.set_Geometry(g_combine);
+		RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+	}
 
 	set_viewport_size(HW.get_context(CHW::IMM_CTX_ID), w, h);
 }

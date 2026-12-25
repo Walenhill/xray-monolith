@@ -389,8 +389,9 @@ void CRenderTarget::phase_combine()
 		}
 	}
 
-	//Copy previous rt only when a downstream consumer (SSR, water, glass) actually reads rt_Generic_temp
-	if (RImplementation.o.ssfx_ssr || RImplementation.o.ssfx_water || RImplementation.o.ssfx_glass || !RImplementation.GMBase.RGraph.mapWater.empty())
+	//Copy previous rt only when a downstream consumer before Forward_rendering actually reads rt_Generic_temp
+	//(o.ssfx_glass performs its own copy_glass immediately before Forward_rendering)
+	if (RImplementation.o.ssfx_ssr || !RImplementation.GMBase.RGraph.mapWater.empty())
 	{
 		PIX_EVENT(copy_generic_temp);
 		if (!RImplementation.o.dx10_msaa)
@@ -409,31 +410,31 @@ void CRenderTarget::phase_combine()
 	// [SSFX] - Water SSR rendering
 	if (RImplementation.o.ssfx_water && !Device.m_SecondViewport.IsSVPFrame())
 	{
-		PIX_EVENT(phase_ssfx_water);
-		FLOAT ColorRGBA[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
-		RCache.ClearRT(rt_ssfx_temp->pRT, ColorRGBA);
-		RCache.ClearRT(rt_ssfx_temp2->pRT, ColorRGBA);
+		if (!RImplementation.GMBase.RGraph.mapWater.empty())
+		{
+			PIX_EVENT(phase_ssfx_water);
+			FLOAT ColorRGBA[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+			RCache.ClearRT(rt_ssfx_temp->pRT, ColorRGBA);
+			RCache.ClearRT(rt_ssfx_temp2->pRT, ColorRGBA);
 
-		if (!RImplementation.o.dx10_msaa)
 			u_setrt(RCache, rt_ssfx_temp, 0, 0, 0);
-		else
-			u_setrt(RCache, rt_ssfx_temp, 0, 0, 0);
 
-		float w = float(Device.dwWidth);
-		float h = float(Device.dwHeight);
+			float w = float(Device.dwWidth);
+			float h = float(Device.dwHeight);
 
-		// Render Scale
-		set_viewport_size(HW.get_context(CHW::IMM_CTX_ID), w / ps_ssfx_water.x, h / ps_ssfx_water.x);
+			// Render Scale
+			set_viewport_size(HW.get_context(CHW::IMM_CTX_ID), w / ps_ssfx_water.x, h / ps_ssfx_water.x);
 
-		// Render Water SSR
-		RCache.set_xform_world(Fidentity);
-		RImplementation.GMBase.r_dsgraph_render_water_ssr();
+			// Render Water SSR
+			RCache.set_xform_world(Fidentity);
+			RImplementation.GMBase.r_dsgraph_render_water_ssr();
 
-		// Restore Viewport
-		set_viewport_size(HW.get_context(CHW::IMM_CTX_ID), w, h);
+			// Restore Viewport
+			set_viewport_size(HW.get_context(CHW::IMM_CTX_ID), w, h);
 
-		// Save Frame
-		HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_ssfx_water->pTexture->surface_get(), rt_ssfx_temp->pTexture->surface_get());
+			// Save Frame
+			HW.get_context(CHW::IMM_CTX_ID)->CopyResource(rt_ssfx_water->pTexture->surface_get(), rt_ssfx_temp->pTexture->surface_get());
+		}
 
         phase_ssfx_rain_ripples();
 
@@ -469,7 +470,7 @@ void CRenderTarget::phase_combine()
 	}
 
 	{
-		if (RImplementation.o.ssfx_rain)
+		if (RImplementation.o.ssfx_rain && g_pGamePersistent->Environment().CurrentEnv->rain_density >= EPS_L)
 		{
 			{
 				PIX_EVENT(phase_ssfx_rain);
@@ -621,18 +622,46 @@ void CRenderTarget::phase_combine()
 		phase_ssfx_motion_blur();
 	}
 
+    // Shared PostFX state & reflection cache for both Vanilla and SSS paths
+    const bool has_3d_scope = scope_3D_fake_enabled &&
+        (!RImplementation.GMBase.RGraph.mapScopeHUDSorted.empty() ||
+         !RImplementation.GMBase.RGraph.mapScopeCamAttachedSorted.empty() ||
+         !RImplementation.GMBase.RGraph.mapScopeHUDFix.empty());
+
+    const bool fakescope_active = scope_fake_enabled &&
+        g_pGamePersistent && g_pGamePersistent->m_pGShaderConstants &&
+        g_pGamePersistent->m_pGShaderConstants->hud_params.x > 0.f &&
+        scope_radius > 0.f;
+
+    static const Shader* s_cached_combine_ptr = nullptr;
+    static const Shader* s_cached_lut_ptr = nullptr;
+    static bool s_pp_bloom_used = true;
+    static bool s_lut_active = true;
+
+    if (s_cached_combine_ptr != s_combine._get() || s_cached_lut_ptr != s_lut._get())
+    {
+        s_cached_combine_ptr = s_combine._get();
+        s_cached_lut_ptr = s_lut._get();
+        s_pp_bloom_used = shader_uses_texture(s_combine, r2_RT_pp_bloom) ||
+            shader_uses_texture(s_nightvision, r2_RT_pp_bloom);
+        if (!s_pp_bloom_used && RImplementation.o.dx10_msaa)
+        {
+            for (u32 i = 0; i < RImplementation.o.dx10_msaa_samples; ++i)
+            {
+                if (shader_uses_texture(s_combine_msaa[i], r2_RT_pp_bloom))
+                {
+                    s_pp_bloom_used = true;
+                    break;
+                }
+            }
+        }
+        s_lut_active = shader_lut_is_active(s_lut);
+        Msg("- [ZoneOS] PostFX reflection: pp_bloom_used=%d, lut_active=%d", s_pp_bloom_used ? 1 : 0, s_lut_active ? 1 : 0);
+    }
+
     // Vanilla Path -------------------------------------------
     if (!RImplementation.o.ssfx_core)
     {
-        const bool has_3d_scope = scope_3D_fake_enabled &&
-            (!RImplementation.GMBase.RGraph.mapScopeHUDSorted.empty() ||
-             !RImplementation.GMBase.RGraph.mapScopeCamAttachedSorted.empty());
-
-        const bool fakescope_active = scope_fake_enabled &&
-            g_pGamePersistent && g_pGamePersistent->m_pGShaderConstants &&
-            g_pGamePersistent->m_pGShaderConstants->hud_params.x > 0.f &&
-            scope_radius > 0.f;
-
         if (has_3d_scope)
         {
             PIX_EVENT(phase_3DSSReticle);
@@ -651,34 +680,7 @@ void CRenderTarget::phase_combine()
         if (need_blur)
         {
             PIX_EVENT(phase_blur);
-            phase_blur();
-        }
-
-        // Reflection-cached checks: skip no-op passthrough LUT and unused pp_bloom automatically.
-        static const Shader* s_cached_combine_ptr = nullptr;
-        static const Shader* s_cached_lut_ptr = nullptr;
-        static bool s_pp_bloom_used = true;
-        static bool s_lut_active = true;
-
-        if (s_cached_combine_ptr != s_combine._get() || s_cached_lut_ptr != s_lut._get())
-        {
-            s_cached_combine_ptr = s_combine._get();
-            s_cached_lut_ptr = s_lut._get();
-            s_pp_bloom_used = shader_uses_texture(s_combine, r2_RT_pp_bloom) ||
-                shader_uses_texture(s_nightvision, r2_RT_pp_bloom);
-            if (!s_pp_bloom_used && RImplementation.o.dx10_msaa)
-            {
-                for (u32 i = 0; i < RImplementation.o.dx10_msaa_samples; ++i)
-                {
-                    if (shader_uses_texture(s_combine_msaa[i], r2_RT_pp_bloom))
-                    {
-                        s_pp_bloom_used = true;
-                        break;
-                    }
-                }
-            }
-            s_lut_active = shader_lut_is_active(s_lut);
-            Msg("- [ZoneOS] PostFX reflection: pp_bloom_used=%d, lut_active=%d", s_pp_bloom_used ? 1 : 0, s_lut_active ? 1 : 0);
+            phase_blur(true);
         }
 
         if (s_pp_bloom_used)
@@ -756,6 +758,12 @@ void CRenderTarget::phase_combine()
             }
             else
             {
+                if (ps_smaa_quality)
+                {
+                    PIX_EVENT(SMAA);
+                    phase_smaa();
+                    RCache.set_Stencil(FALSE);
+                }
                 HW.get_context(CHW::IMM_CTX_ID)->CopyResource(RImplementation.Target->rt_sceneAA->pSurface, RImplementation.Target->rt_Generic_0->pSurface);
             }
         }
@@ -784,6 +792,17 @@ void CRenderTarget::phase_combine()
 
         // :: SceneAA is the output --->
 
+        // Only re-render full-res HUD & upscale pos/heat when an actual consumer (upscaler, NVG, HeatVision, 3DSS, afterUpscaling) is active.
+        const bool need_upscaled_pos =
+            (ps_ssfx_upscaler > Device.Upscalers::NONE) ||
+            (ps_r2_nightvision > 0) ||
+            (ps_r2_heatvision > 0);
+        const bool need_fullres_hud =
+            need_upscaled_pos ||
+            (scope_3D_fake_enabled && !RImplementation.GMBase.RGraph.mapScopeHUDFix.empty()) ||
+            !RImplementation.GMBase.RGraph.afterUpscaling.empty();
+
+        if (need_fullres_hud)
         {
             // Full res HUD stencil & Depth without jitter ( Useful for multiple effects )
             PIX_EVENT(SSFX_FULLRES_STENCIL);
@@ -799,6 +818,7 @@ void CRenderTarget::phase_combine()
         }
 
         // Upscale position buffer & heat buffer ( Compatibility for 3DSS, NV and HV )
+        if (need_upscaled_pos)
         {
             PIX_EVENT(SSFX_POS_UPSCALE);
             phase_ssfx_upscale_pos();
@@ -849,7 +869,22 @@ void CRenderTarget::phase_combine()
             Device.dwHeight = Device.Real_Height;
             set_viewport_size(HW.get_context(CHW::IMM_CTX_ID), Device.Real_Width, Device.Real_Height);
 
-            phase_blur();
+            const bool need_blur_full =
+                ps_r2_ls_flags.test(R2FLAG_DOF) ||
+                ps_r2_mask_control.x > 0 ||
+                ps_r2_nightvision > 0 ||
+                ps_r2_heatvision > 0 ||
+                fakescope_active ||
+                has_3d_scope;
+            const bool need_blur_2 =
+                !need_blur_full &&
+                (RImplementation.o.ssfx_fog && ps_ssfx_fog_scattering > 0);
+
+            if (need_blur_full || need_blur_2)
+            {
+                PIX_EVENT(phase_blur);
+                phase_blur(need_blur_full);
+            }
 
             if (RImplementation.o.ssfx_bloom)
             {
@@ -866,7 +901,7 @@ void CRenderTarget::phase_combine()
             Device.dwHeight = Device.Target_Height;
             set_viewport_size(HW.get_context(CHW::IMM_CTX_ID), Device.dwWidth, Device.dwHeight);
 
-            if (!RImplementation.o.ssfx_bloom) // Vanilla Bloom after resolution restore
+            if (!RImplementation.o.ssfx_bloom && s_pp_bloom_used) // Vanilla Bloom after resolution restore
                 phase_pp_bloom();
         }
 
@@ -875,7 +910,11 @@ void CRenderTarget::phase_combine()
             phase_dof();
         }
 
-        phase_lut();
+        if (s_lut_active)
+        {
+            PIX_EVENT(phase_lut);
+            phase_lut();
+        }
 
         if (ps_r2_mask_control.x > 0)
         {
@@ -891,8 +930,11 @@ void CRenderTarget::phase_combine()
         if (ps_r2_heatvision > 0)
             phase_heatvision();
 
-        if (scope_fake_enabled)
+        if (fakescope_active)
+        {
+            PIX_EVENT(phase_fakescope);
             phase_fakescope(); //crookr
+        }
     }
 
 	// PP enabled ?

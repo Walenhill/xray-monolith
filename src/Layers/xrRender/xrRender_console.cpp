@@ -230,6 +230,7 @@ int ps_r2_mt_render_static = 1;
 int ps_r2_sun_cascade_cache = 1;
 int ps_r2_local_smap_min = 256;
 int ps_r2_local_smap_max = 1024;
+int ps_r2_ssfx_ao_blur_passes = 1;
 
 // R2-specific
 Flags32 ps_r2_ls_flags = {
@@ -1843,6 +1844,7 @@ void xrRender_initconsole()
 	CMD4(CCC_Integer, "r2_sun_cascade_cache", &ps_r2_sun_cascade_cache, 0, 1);
 	CMD4(CCC_Integer, "r2_local_smap_min", &ps_r2_local_smap_min, 128, 768);
 	CMD4(CCC_Integer, "r2_local_smap_max", &ps_r2_local_smap_max, 512, 1536);
+	CMD4(CCC_Integer, "r2_ssfx_ao_blur_passes", &ps_r2_ssfx_ao_blur_passes, 1, 2);
 #endif
 
 #ifdef DEBUG

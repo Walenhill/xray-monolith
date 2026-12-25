@@ -13,6 +13,7 @@ extern ECORE_API Fvector3 ps_ssfx_sun_delay;
 extern ECORE_API int ps_r2_sun_cascade_cache;
 extern ECORE_API int ps_r2_local_smap_min;
 extern ECORE_API int ps_r2_local_smap_max;
+extern ECORE_API int ps_r2_ssfx_ao_blur_passes;
 extern ECORE_API float ps_ssfx_upscaler_sharp;
 extern ECORE_API int ps_ssfx_upscaler;
 extern ECORE_API u32 ps_r_dlsspreset_token;

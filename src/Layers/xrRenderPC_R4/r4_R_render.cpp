@@ -281,8 +281,9 @@ void CRender::Render()
 		Target->disable_aniso();
 	}
 
-	//  Redotix99: for 3D Shader Based Scopes (skip full-res D24S8 copy when no 3D scope or SSS consumer is active)
-	if (scope_3D_fake_enabled && (o.ssfx_core ||
+	//  Redotix99: for 3D Shader Based Scopes (skip full-res D24S8 copy when no 3D scope or upscaler is active)
+	if (scope_3D_fake_enabled && (
+		(o.ssfx_core && ps_ssfx_upscaler > Device.Upscalers::NONE) ||
 		!GMBase.RGraph.mapScopeHUD.empty() ||
 		!GMBase.RGraph.mapScopeCamAttached.empty() ||
 		!GMBase.RGraph.mapScopeHUDSorted.empty() ||
@@ -382,8 +383,8 @@ void CRender::Render()
 		{
 			static bool sss_rendered, sss_extended_rendered;
 
-			// SSS Shadows
-			if (ps_ssfx_sss_quality.z > 0)
+			// SSS Shadows (skip all 3 full-res passes when sun is inactive, e.g. indoors/night)
+			if (ps_ssfx_sss_quality.z > 0 && m_sun_pending)
 			{
 				PIX_EVENT(phase_ssfx_sss);
 				Target->phase_ssfx_sss();

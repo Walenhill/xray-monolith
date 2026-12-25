@@ -8,7 +8,7 @@ IC bool SortLights(light* i, light* j)
     return i->distance < j->distance;
 }
 
-void CRenderTarget::phase_blur()
+void CRenderTarget::phase_blur(bool full_pyramid)
 {
 	//Get common data
 	u32 Offset = 0;
@@ -80,6 +80,9 @@ void CRenderTarget::phase_blur()
 	RCache.set_c("blur_params", 0.0, 1.0, w, h);
 	RCache.set_Geometry(g_combine);
 	RCache.Render(D3DPT_TRIANGLELIST, Offset, 0, 4, 0, 2);
+
+	if (!full_pyramid)
+		return;
 	///////////////////////////////////////////////////////////////////////////////////
 	////Horizontal blur / Half res
 	///////////////////////////////////////////////////////////////////////////////////
