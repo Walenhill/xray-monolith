@@ -172,29 +172,29 @@ void CSoundRender_CoreA::commit()
 
 void CSoundRender_CoreA::set_listener(const CSoundRender_Environment& env)
 {
-    // Reverb overwrite
+    // Reverb overwrite (clamp to OpenAL EFX valid ranges so scripts cannot spam AL_INVALID_VALUE)
     if (reverb_overwrite) {
-		A_CHK(alEffectf(effect, AL_EAXREVERB_DENSITY, psReverbDensity));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_DIFFUSION, psReverbDiffusion));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_GAIN, psReverbGain));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_GAINHF, psReverbGainHF));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_GAINLF, psReverbGainLF));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_DECAY_TIME, psReverbDecayTime));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_DECAY_HFRATIO, psReverbDecayHFRatio));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_DECAY_LFRATIO, psReverbDecayLFRatio));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_REFLECTIONS_GAIN, psReverbReflectionsGain));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_REFLECTIONS_DELAY, psReverbReflectionsDelay));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_LATE_REVERB_GAIN, psReverbLateReverbGain));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_LATE_REVERB_DELAY, psReverbLateReverbDelay));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_ECHO_TIME, psReverbEchoTime));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_ECHO_DEPTH, psReverbEchoDepth));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_MODULATION_TIME, psReverbModulationTime));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_MODULATION_DEPTH, psReverbModulationDepth));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_AIR_ABSORPTION_GAINHF, psReverbAirAbsorptionGainHF));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_HFREFERENCE, psReverbHFReference));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_LFREFERENCE, psReverbLFReference));
-        A_CHK(alEffectf(effect, AL_EAXREVERB_ROOM_ROLLOFF_FACTOR, psReverbRoomRolloffFactor));
-        A_CHK(alEffecti(effect, AL_EAXREVERB_DECAY_HFLIMIT, psReverbDecayHFLimit));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_DENSITY, clampr(psReverbDensity, AL_EAXREVERB_MIN_DENSITY, AL_EAXREVERB_MAX_DENSITY)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_DIFFUSION, clampr(psReverbDiffusion, AL_EAXREVERB_MIN_DIFFUSION, AL_EAXREVERB_MAX_DIFFUSION)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_GAIN, clampr(psReverbGain, AL_EAXREVERB_MIN_GAIN, AL_EAXREVERB_MAX_GAIN)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_GAINHF, clampr(psReverbGainHF, AL_EAXREVERB_MIN_GAINHF, AL_EAXREVERB_MAX_GAINHF)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_GAINLF, clampr(psReverbGainLF, AL_EAXREVERB_MIN_GAINLF, AL_EAXREVERB_MAX_GAINLF)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_DECAY_TIME, clampr(psReverbDecayTime, AL_EAXREVERB_MIN_DECAY_TIME, AL_EAXREVERB_MAX_DECAY_TIME)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_DECAY_HFRATIO, clampr(psReverbDecayHFRatio, AL_EAXREVERB_MIN_DECAY_HFRATIO, AL_EAXREVERB_MAX_DECAY_HFRATIO)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_DECAY_LFRATIO, clampr(psReverbDecayLFRatio, AL_EAXREVERB_MIN_DECAY_LFRATIO, AL_EAXREVERB_MAX_DECAY_LFRATIO)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_REFLECTIONS_GAIN, clampr(psReverbReflectionsGain, AL_EAXREVERB_MIN_REFLECTIONS_GAIN, AL_EAXREVERB_MAX_REFLECTIONS_GAIN)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_REFLECTIONS_DELAY, clampr(psReverbReflectionsDelay, AL_EAXREVERB_MIN_REFLECTIONS_DELAY, AL_EAXREVERB_MAX_REFLECTIONS_DELAY)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_LATE_REVERB_GAIN, clampr(psReverbLateReverbGain, AL_EAXREVERB_MIN_LATE_REVERB_GAIN, AL_EAXREVERB_MAX_LATE_REVERB_GAIN)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_LATE_REVERB_DELAY, clampr(psReverbLateReverbDelay, AL_EAXREVERB_MIN_LATE_REVERB_DELAY, AL_EAXREVERB_MAX_LATE_REVERB_DELAY)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_ECHO_TIME, clampr(psReverbEchoTime, AL_EAXREVERB_MIN_ECHO_TIME, AL_EAXREVERB_MAX_ECHO_TIME)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_ECHO_DEPTH, clampr(psReverbEchoDepth, AL_EAXREVERB_MIN_ECHO_DEPTH, AL_EAXREVERB_MAX_ECHO_DEPTH)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_MODULATION_TIME, clampr(psReverbModulationTime, AL_EAXREVERB_MIN_MODULATION_TIME, AL_EAXREVERB_MAX_MODULATION_TIME)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_MODULATION_DEPTH, clampr(psReverbModulationDepth, AL_EAXREVERB_MIN_MODULATION_DEPTH, AL_EAXREVERB_MAX_MODULATION_DEPTH)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_AIR_ABSORPTION_GAINHF, clampr(psReverbAirAbsorptionGainHF, AL_EAXREVERB_MIN_AIR_ABSORPTION_GAINHF, AL_EAXREVERB_MAX_AIR_ABSORPTION_GAINHF)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_HFREFERENCE, clampr(psReverbHFReference, AL_EAXREVERB_MIN_HFREFERENCE, AL_EAXREVERB_MAX_HFREFERENCE)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_LFREFERENCE, clampr(psReverbLFReference, AL_EAXREVERB_MIN_LFREFERENCE, AL_EAXREVERB_MAX_LFREFERENCE)));
+        A_CHK(alEffectf(effect, AL_EAXREVERB_ROOM_ROLLOFF_FACTOR, clampr(psReverbRoomRolloffFactor, AL_EAXREVERB_MIN_ROOM_ROLLOFF_FACTOR, AL_EAXREVERB_MAX_ROOM_ROLLOFF_FACTOR)));
+        A_CHK(alEffecti(effect, AL_EAXREVERB_DECAY_HFLIMIT, psReverbDecayHFLimit ? AL_TRUE : AL_FALSE));
     }
     ////
     else 
