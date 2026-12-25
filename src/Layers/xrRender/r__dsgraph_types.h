@@ -166,8 +166,11 @@ namespace R_dsgraph
 		ps_type pPS;
         R_constant_table* pCS;
 		STextureList* pTextures;
+		// 0 = solid opaque (fills Hi-Z first), 1 = alpha-tested (_aref / discard)
+		u8 alphaBucket;
 
-        RenderPacket(const DSGraphItem<u32, false>& _item, const SPass& pass) : item(_item)
+        RenderPacket(const DSGraphItem<u32, false>& _item, const SPass& pass)
+            : item(_item), alphaBucket(pass.bus_aref ? 1 : 0)
         {
             // Extract resource pointers from shader pass (previously used as map keys)
 #if defined(USE_DX10) || defined(USE_DX11)
@@ -217,7 +220,12 @@ namespace R_dsgraph
 
         bool operator<(const RenderPacket& other) const noexcept
         {
-            return sortKey < other.sortKey;
+            if (alphaBucket != other.alphaBucket)
+                return alphaBucket < other.alphaBucket;
+            if (sortKey != other.sortKey)
+                return sortKey < other.sortKey;
+            // Front-to-back within same state batch (larger SSA = larger/closer occluder first for Early-Z)
+            return item.ssa > other.item.ssa;
         }
 	};
 
