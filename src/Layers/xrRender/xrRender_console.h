@@ -204,6 +204,9 @@ extern ECORE_API int ps_r2_shadow_omnipart_vischeck;
 extern ECORE_API int ps_r2_mt_calculate_lights;
 extern ECORE_API float ps_r2_slight_fade; // 1.f
 extern ECORE_API float ps_r2_shadow_lod_min; // 1.f
+extern ECORE_API float ps_r2_smap_lod_scale;
+extern ECORE_API float ps_r2_smap_ssa_discard_scale;
+extern ECORE_API float ps_r2_smap_glod_scale;
 extern ECORE_API int ps_r2_wait_sleep;
 extern ECORE_API int ps_r2_qsync;
 ////lvutner

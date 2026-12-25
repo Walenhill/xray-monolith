@@ -314,7 +314,7 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec)
 		strconcat(sizeof(hs), hs, "DX11\\tess", params);
 		strconcat(sizeof(ds), ds, "DX11\\tess_shadow", params);
 
-		C.r_TessPass(vs, hs, ds, "null", "dumb", FALSE,TRUE,TRUE,FALSE);
+		C.r_TessPass(vs, hs, ds, "null", "null", FALSE,TRUE,TRUE,FALSE);
 		RImplementation.clearAllShaderOptions();
 		C.r_dx10Texture("s_base", C.L_textures[0]);
 		C.r_dx10Texture("s_bumpX", fnameB); // should be before base bump
@@ -334,6 +334,6 @@ void uber_shadow(CBlender_Compile& C, LPCSTR _vspec)
 			C.R().SetRS(D3DRS_FILLMODE, D3DFILL_WIREFRAME);
 	}
 	else
-		C.r_Pass("shadow_direct_base", "dumb", FALSE,TRUE,TRUE,FALSE);
+		C.r_Pass("shadow_direct_base", "null", FALSE,TRUE,TRUE,FALSE);
 }
 #endif

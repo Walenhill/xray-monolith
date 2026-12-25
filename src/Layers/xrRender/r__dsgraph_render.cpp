@@ -119,7 +119,8 @@ void CDSGraphManager::r_dsgraph_render_graph_sorted(R_dsgraph::mapDSGraphItems<T
 		//{
 		//	//new feature
 		//}
-		V->Render(cmd_list, calcLOD(item.ssa, V->vis.sphere.R), i_phase);
+		const float lod_ssa = (i_phase == CRender::PHASE_SMAP) ? (item.ssa * ps_r2_smap_glod_scale) : item.ssa;
+		V->Render(cmd_list, calcLOD(lod_ssa, V->vis.sphere.R), i_phase);
 	}
 
 	if (_clear)
@@ -258,7 +259,8 @@ void CDSGraphManager::render_queue_range(CBackend& render_backend, const RenderP
 			render_backend.apply_lmaterial();
 		}
 
-		float LOD = calcLOD(item.ssa, item.pVisual->vis.sphere.R);
+		const float lod_ssa = (phase == CRender::PHASE_SMAP) ? (item.ssa * ps_r2_smap_glod_scale) : item.ssa;
+		float LOD = calcLOD(lod_ssa, item.pVisual->vis.sphere.R);
 #ifdef USE_DX11
 		render_backend.LOD.set_LOD(LOD);
 #endif

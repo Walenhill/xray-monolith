@@ -106,7 +106,10 @@ void CDSGraphManager::r_dsgraph_insert_dynamic(dxRender_Visual *pVisual, Fmatrix
     ShaderElement* sh_d = &*pVisual->shader->E[4];
     if (!(flags.test(IRenderVisualFlags::eIgnoreOptimization) || (sh_d && sh_d->flags.bEmissive)))
     {
-        if (SSA < r_ssaDISCARD)
+        const float ssa_discard = i_mask[CDSGraphManager::fl_normal]
+            ? r_ssaDISCARD
+            : r_ssaDISCARD * ps_r2_smap_ssa_discard_scale;
+        if (SSA < ssa_discard)
         {
             //Msg("SSA %.2f discarded", SSA);
             return;
@@ -379,7 +382,10 @@ void CDSGraphManager::r_dsgraph_insert_static(dxRender_Visual *pVisual)
     ShaderElement* sh_d = &*pVisual->shader->E[4];
     if (!(flags.test(IRenderVisualFlags::eIgnoreOptimization) || (sh_d && sh_d->flags.bEmissive)))
     {
-        if (SSA < r_ssaDISCARD)
+        const float ssa_discard = i_mask[CDSGraphManager::fl_normal]
+            ? r_ssaDISCARD
+            : r_ssaDISCARD * ps_r2_smap_ssa_discard_scale;
+        if (SSA < ssa_discard)
             return;
 
         // demonized: Replace hard cutoff with gradient cutoff
@@ -388,13 +394,13 @@ void CDSGraphManager::r_dsgraph_insert_static(dxRender_Visual *pVisual)
         // Allows to increase the discard limit for better performance without making pop-in much worse
         // Define where the "thinning" begins. 
         // E.g., objects 4x the size of the discard limit start fading.
-        float fade_start = r_ssaDISCARD * ps_r__ssaDISCARD_fade_k;
+        float fade_start = ssa_discard * ps_r__ssaDISCARD_fade_k;
 
         // The Gradient Zone
         if (SSA < fade_start)
         {
             // Calculate a linear survival probability between 0.0 and 1.0
-            float survival_chance = (SSA - r_ssaDISCARD) / (fade_start - r_ssaDISCARD);
+            float survival_chance = (SSA - ssa_discard) / (fade_start - ssa_discard);
 
             // Convert the 32-bit hash to a float between 0.0 and 1.0
             // Multiplying by 1.0 / 2^32 is faster than float division
@@ -730,6 +736,25 @@ void CDSGraphManager::add_Static(IRenderVisual* piVisual, CFrustum& frustum, u32
 		float D;
 		float ssa = CalcSSA(D, pV->vis.sphere.P, pV) * pV->lod_factor;
 
+#if RENDER!=R_R1
+		if (i_mask[CDSGraphManager::fl_normal])
+		{
+			if (ssa < r_ssaLOD_A)
+			{
+				if (ssa < r_ssaDISCARD)
+					return;
+
+				RGraph.mapLOD.emplace_back(D, ssa, nullptr, pVisual, nullptr, nullptr, false);
+			}
+			if (ssa > r_ssaLOD_B)
+				add_leafs_Static(pV->children);
+		}
+		else if (i_mask[CDSGraphManager::fl_shmap])
+		{
+			if (ps_r2_smap_lod_scale <= 0.f || ssa > r_ssaLOD_B * ps_r2_smap_lod_scale)
+				add_leafs_Static(pV->children);
+		}
+#else
 		if (ssa < r_ssaLOD_A)
 		{
 			if (ssa < r_ssaDISCARD)
@@ -737,16 +762,9 @@ void CDSGraphManager::add_Static(IRenderVisual* piVisual, CFrustum& frustum, u32
 
 			RGraph.mapLOD.emplace_back(D, ssa, nullptr, pVisual, nullptr, nullptr, false);
 		}
-
-#if RENDER!=R_R1
-		if (ssa > r_ssaLOD_B || i_mask[CDSGraphManager::fl_shmap])//phase shmap
-#else
 		if (ssa > r_ssaLOD_B)
-#endif
-		{
-			// Add all children, perform tests
 			add_leafs_Static(pV->children);
-		}
+#endif
 	}break;
 
 	case MT_TREE_ST:
@@ -845,6 +863,25 @@ void CDSGraphManager::add_Static_MultiFrustum(IRenderVisual* piVisual, const xr_
 		float D;
 		float ssa = CalcSSA(D, pV->vis.sphere.P, pV) * pV->lod_factor;
 
+#if RENDER!=R_R1
+		if (i_mask[CDSGraphManager::fl_normal])
+		{
+			if (ssa < r_ssaLOD_A)
+			{
+				if (ssa < r_ssaDISCARD)
+					return;
+
+				RGraph.mapLOD.emplace_back(D, ssa, nullptr, pVisual, nullptr, nullptr, false);
+			}
+			if (ssa > r_ssaLOD_B)
+				add_leafs_Static(pV->children);
+		}
+		else if (i_mask[CDSGraphManager::fl_shmap])
+		{
+			if (ps_r2_smap_lod_scale <= 0.f || ssa > r_ssaLOD_B * ps_r2_smap_lod_scale)
+				add_leafs_Static(pV->children);
+		}
+#else
 		if (ssa < r_ssaLOD_A)
 		{
 			if (ssa < r_ssaDISCARD)
@@ -852,15 +889,9 @@ void CDSGraphManager::add_Static_MultiFrustum(IRenderVisual* piVisual, const xr_
 
 			RGraph.mapLOD.emplace_back(D, ssa, nullptr, pVisual, nullptr, nullptr, false);
 		}
-
-#if RENDER!=R_R1
-		if (ssa > r_ssaLOD_B || i_mask[CDSGraphManager::fl_shmap])//phase shmap
-#else
 		if (ssa > r_ssaLOD_B)
-#endif
-		{
 			add_leafs_Static(pV->children);
-		}
+#endif
 	}break;
 
 	case MT_TREE_ST:
@@ -898,6 +929,25 @@ void CDSGraphManager::add_leaf_Static(dxRender_Visual* pVisual)
 		float D;
 		float ssa = CalcSSA(D, pV->vis.sphere.P, pV) * pV->lod_factor;
 
+#if RENDER!=R_R1
+		if (i_mask[CDSGraphManager::fl_normal])
+		{
+			if (ssa < r_ssaLOD_A)
+			{
+				if (ssa < r_ssaDISCARD)
+					break;
+
+				RGraph.mapLOD.emplace_back(D, ssa, nullptr, pVisual, nullptr, nullptr, false);
+			}
+			if (ssa > r_ssaLOD_B)
+				add_leafs_Static(pV->children);
+		}
+		else if (i_mask[CDSGraphManager::fl_shmap])
+		{
+			if (ps_r2_smap_lod_scale <= 0.f || ssa > r_ssaLOD_B * ps_r2_smap_lod_scale)
+				add_leafs_Static(pV->children);
+		}
+#else
 		if (ssa < r_ssaLOD_A)
 		{
 			if (ssa < r_ssaDISCARD)
@@ -905,16 +955,9 @@ void CDSGraphManager::add_leaf_Static(dxRender_Visual* pVisual)
 
 			RGraph.mapLOD.emplace_back(D, ssa, nullptr, pVisual, nullptr, nullptr, false);
 		}
-
-#if RENDER!=R_R1
-		if (ssa > r_ssaLOD_B || i_mask[CDSGraphManager::fl_shmap])//phase shmap
-#else
 		if (ssa > r_ssaLOD_B)
-#endif
-		{
-			// Add all children, doesn't perform any tests
 			add_leafs_Static(pV->children);
-		}
+#endif
 	}break;
 
 	case MT_TREE_PM:

@@ -156,7 +156,7 @@ void CRender::Calculate()
 	r_ssaGLOD_start = _sqr(ps_r__GLOD_ssa_start / 3) / g_fSCREEN;
 	r_ssaGLOD_end = _sqr(ps_r__GLOD_ssa_end / 3) / g_fSCREEN;
 	r_ssaHZBvsTEX = _sqr(ps_r__ssaHZBvsTEX / 3) / g_fSCREEN;
-	r_dtex_range = ps_r2_df_parallax_range * g_fSCREEN / (1024.f * 768.f);
+	r_dtex_range = ps_r2_df_parallax_range * _sqrt(g_fSCREEN / (1024.f * 768.f));
 
 	o.mt_calculate = ps_r2_mt_calculate > 0;
 #if RENDER == R_R4

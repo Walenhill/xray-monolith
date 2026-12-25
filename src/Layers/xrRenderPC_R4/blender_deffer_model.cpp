@@ -165,9 +165,8 @@ void CBlender_deffer_model::Compile(CBlender_Compile& C)
 			}
 			else
 			{
-				//if (RImplementation.o.HW_smap)	C.r_Pass	("shadow_direct_model","dumb",	FALSE,TRUE,TRUE,FALSE);
-				//else							C.r_Pass	("shadow_direct_model","shadow_direct_base",FALSE);
-				C.r_Pass("shadow_direct_model", "dumb", FALSE,TRUE,TRUE,FALSE);
+				// Depth-only shadow pass (NULL PS unlocks 2x Z-only rasterization on DX11)
+				C.r_Pass("shadow_direct_model", "null", FALSE,TRUE,TRUE,FALSE);
 				//C.r_Sampler		("s_base",C.L_textures[0]);
 				C.r_dx10Texture("s_base", C.L_textures[0]);
 				C.r_dx10Sampler("smp_base");
