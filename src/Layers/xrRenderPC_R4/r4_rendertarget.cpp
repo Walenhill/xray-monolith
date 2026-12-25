@@ -609,7 +609,8 @@ CRenderTarget::CRenderTarget()
 		rt_blur_h_8.create(r2_RT_blur_h_8, u32(w/8), u32(h/8), D3DFMT_A8R8G8B8);
 		rt_blur_8.create(r2_RT_blur_8, u32(w/8), u32(h/8), D3DFMT_A8R8G8B8);
 
-		rt_pp_bloom.create(r2_RT_pp_bloom, w, h, D3DFMT_A8R8G8B8);
+		if (!RImplementation.o.ssfx_bloom)
+			rt_pp_bloom.create(r2_RT_pp_bloom, w, h, D3DFMT_A8R8G8B8);
 
 		// Screen Space Shaders Stuff
         //
@@ -628,10 +629,11 @@ CRenderTarget::CRenderTarget()
 
             // ----------------------------
 
-            // TAA
+            // TAA (rt_ssfx_taa_data is also repurposed by SSFX_FULLRES_STENCIL; rt_ssfx_taa_pv_frame is TAA-only)
             {
                 rt_ssfx_taa_data.create(r2_RT_ssfx_taa_data, w_target, h_target, D3DFMT_A16B16G16R16F, SampleCount);                               // TAA data (MV, Depth, MV Len history)
-                rt_ssfx_taa_pv_frame.create(r2_RT_ssfx_taa_pv_frame, w, h, RImplementation.o.dx11_hdr10 ? D3DFMT_A16B16G16R16F : D3DFMT_A8R8G8B8); // TAA Prev Frame
+                if (RImplementation.o.ssfx_taa)
+                    rt_ssfx_taa_pv_frame.create(r2_RT_ssfx_taa_pv_frame, w, h, RImplementation.o.dx11_hdr10 ? D3DFMT_A16B16G16R16F : D3DFMT_A8R8G8B8); // TAA Prev Frame
             }
         }
 
@@ -643,11 +645,14 @@ CRenderTarget::CRenderTarget()
 		rt_ssfx_temp3.create(r2_RT_ssfx_temp3, w, h, D3DFMT_A8R8G8B8); // Temp RT
         
         rt_ssfx_pos_special.create(r2_RT_ssfx_pos_special, w, h, D3DFMT_A16B16G16R16F, 1); // Volumetric Acc
-		rt_ssfx_accum.create(r2_RT_ssfx_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount); // Volumetric Acc
-		rt_ssfx_ssr.create(r2_RT_ssfx_ssr, w, h, D3DFMT_A8R8G8B8); // SSR Acc
+		if (RImplementation.o.ssfx_ice || RImplementation.o.ssfx_volumetric || RImplementation.o.ssfx_taa)
+			rt_ssfx_accum.create(r2_RT_ssfx_accum, w, h, D3DFMT_A16B16G16R16F, SampleCount); // Volumetric / Ice / TAA Acc
+		if (RImplementation.o.ssfx_ssr)
+			rt_ssfx_ssr.create(r2_RT_ssfx_ssr, w, h, D3DFMT_A8R8G8B8); // SSR Acc
 		rt_ssfx_water.create(r2_RT_ssfx_water, w, h, D3DFMT_A8R8G8B8); // Water Acc
 		rt_ssfx_ao.create(r2_RT_ssfx_ao, w, h, D3DFMT_A8R8G8B8); // AO Acc
-		rt_ssfx_il.create(r2_RT_ssfx_il, w, h, D3DFMT_A8R8G8B8); // IL Acc
+		if (RImplementation.o.ssfx_il)
+			rt_ssfx_il.create(r2_RT_ssfx_il, w, h, D3DFMT_A8R8G8B8); // IL Acc
 
 		if (RImplementation.o.ssfx_sss)
 		{
@@ -681,7 +686,8 @@ CRenderTarget::CRenderTarget()
 		rt_ssfx_rain.create(r2_RT_ssfx_rain, w / 8.0f, h / 8.0f, D3DFMT_A8R8G8B8); // Rain refraction buffer
         rt_ssfx_rain_ripples_prev.create(r2_RT_ssfx_rain_ripples_prev, 512, 512, D3DFMT_G16R16F, 1); // Rain ripples
         rt_ssfx_rain_ripples.create(r2_RT_ssfx_rain_ripples, 512, 512, D3DFMT_G16R16F, -1); // Rain ripples ( Mipmaps )
-        rt_ssfx_terrain_height.create(r2_RT_ssfx_terrain_h, 2048, 2048, D3DFMT_A8R8G8B8, -1); // Height data x 4 (Mipmaps)
+        if (RImplementation.o.ssfx_terrain)
+            rt_ssfx_terrain_height.create(r2_RT_ssfx_terrain_h, 2048, 2048, D3DFMT_A8R8G8B8, -1); // Height data x 4 (Mipmaps)
 
         rt_ssfx_water_waves.create(r2_RT_ssfx_water_waves, 256, 256, D3DFMT_A8R8G8B8, -1); // Water Waves ( Mipmaps )
         rt_ssfx_water_waves_tmp.create(r2_RT_ssfx_water_waves_tmp, 256, 256, D3DFMT_A8R8G8B8, 1); // Water Waves temp
@@ -781,7 +787,10 @@ CRenderTarget::CRenderTarget()
 		if (RImplementation.o.nullrt) nullrt = (D3DFORMAT)MAKEFOURCC('N', 'U', 'L', 'L');
 
 		u32 size = RImplementation.o.smapsize;
-		const u32 slices_num = RImplementation.o.support_rt_arrays ? light::DirectionalDataCount : 1;
+		// When sun_cascade_cache is active, directional sun cascades use rt_sun_smap_depth[0..2];
+		// rt_smap_depth only needs slice 0 for local lights & rain (-32 MiB VRAM).
+		const u32 slices_num = (RImplementation.o.support_rt_arrays && !RImplementation.o.sun_cascade_cache)
+			? light::DirectionalDataCount : 1;
 		rt_smap_depth.create(r2_RT_smap_depth, size, size, depth_format, 1, slices_num, false);
 
         if (RImplementation.o.sun_cascade_cache)

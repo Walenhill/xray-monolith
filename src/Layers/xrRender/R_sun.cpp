@@ -584,7 +584,8 @@ void CRender::accumulate_cascade(u32 cascade_ind)
 #endif
 
 #if RENDER == R_R4
-	Target->rt_smap_depth->set_slice_read(cascade_ind);
+	if (!o.sun_cascade_cache)
+		Target->rt_smap_depth->set_slice_read(cascade_ind);
 #endif
 
 #if defined(USE_DX10) || defined(USE_DX11)
@@ -596,28 +597,35 @@ void CRender::accumulate_cascade(u32 cascade_ind)
 #endif
 
 	sun::cascade& cascade = m_sun_cascades[cascade_ind];
+#if RENDER == R_R4
+	Fmatrix& cur_xform = o.sun_cascade_cache ? m_sun_savematrix[cascade_ind] : cascade.xform;
+	Fmatrix& prev_xform = (cascade_ind > 0)
+		? (o.sun_cascade_cache ? m_sun_savematrix[cascade_ind - 1] : m_sun_cascades[cascade_ind - 1].xform)
+		: cur_xform;
+#else
+	Fmatrix& cur_xform = cascade.xform;
+	Fmatrix& prev_xform = (cascade_ind > 0) ? m_sun_cascades[cascade_ind - 1].xform : cur_xform;
+#endif
 	if (cascade_ind == SE_SUN_NEAR)
 	{
 #if defined(USE_DX10) || defined(USE_DX11)
 		PIX_EVENT_CTX(cmd_list, SE_SUN_NEAR);
 #endif
-		Target->accum_direct_cascade(cmd_list, SE_SUN_NEAR, cascade.xform, cascade.xform, cascade.bias);
+		Target->accum_direct_cascade(cmd_list, SE_SUN_NEAR, cur_xform, cur_xform, cascade.bias);
 	}
 	else if (cascade_ind < m_sun_cascades.size() - 1)
 	{
 #if defined(USE_DX10) || defined(USE_DX11)
 		PIX_EVENT_CTX(cmd_list, SE_SUN_MIDDLE);
 #endif
-		Target->accum_direct_cascade(cmd_list, SE_SUN_MIDDLE, cascade.xform,
-		                             m_sun_cascades[cascade_ind - 1].xform, cascade.bias);
+		Target->accum_direct_cascade(cmd_list, SE_SUN_MIDDLE, cur_xform, prev_xform, cascade.bias);
 	}
 	else
 	{
 #if defined(USE_DX10) || defined(USE_DX11)
 		PIX_EVENT_CTX(cmd_list, SE_SUN_FAR);
 #endif
-		Target->accum_direct_cascade(cmd_list, SE_SUN_FAR, cascade.xform,
-		                             m_sun_cascades[cascade_ind - 1].xform, cascade.bias);
+		Target->accum_direct_cascade(cmd_list, SE_SUN_FAR, cur_xform, prev_xform, cascade.bias);
 	}
 
 #if RENDER == R_R4

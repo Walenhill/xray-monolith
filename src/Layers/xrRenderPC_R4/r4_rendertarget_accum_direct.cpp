@@ -573,10 +573,16 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 				inv_XDcombine.invert(xform);
 
 
+			// Zone OS: inset cascade X/Y cuboid bounds slightly inward (guard band ~15 texels)
+			// so NormalOffset + PCF/PCSS filter taps near Cascade 0/1 edges never hit clamped border texels (depth=1.0 light-leak stripe).
+			constexpr float cascade_xy_inset = 0.985f;
 			for (u32 i = 0; i < ver_count; ++i)
 			{
+				Fvector3 c = corners[i];
+				c.x *= cascade_xy_inset;
+				c.y *= cascade_xy_inset;
 				Fvector3 tmp_vec;
-				inv_XDcombine.transform(tmp_vec, corners[i]);
+				inv_XDcombine.transform(tmp_vec, c);
 				pv->set(tmp_vec.x, tmp_vec.y, tmp_vec.z, 1);
 				pv++;
 			}

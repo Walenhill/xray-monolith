@@ -869,13 +869,13 @@ void CRenderTarget::phase_combine()
             Device.dwHeight = Device.Real_Height;
             set_viewport_size(HW.get_context(CHW::IMM_CTX_ID), Device.Real_Width, Device.Real_Height);
 
+            // Note: 3DSS (models_scope_reticle_precise.ps) samples s_prev_frame directly, not s_blur_4/8.
             const bool need_blur_full =
                 ps_r2_ls_flags.test(R2FLAG_DOF) ||
                 ps_r2_mask_control.x > 0 ||
                 ps_r2_nightvision > 0 ||
                 ps_r2_heatvision > 0 ||
-                fakescope_active ||
-                has_3d_scope;
+                fakescope_active;
             const bool need_blur_2 =
                 !need_blur_full &&
                 (RImplementation.o.ssfx_fog && ps_ssfx_fog_scattering > 0);
