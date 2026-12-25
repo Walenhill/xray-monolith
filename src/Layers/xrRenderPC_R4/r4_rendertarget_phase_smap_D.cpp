@@ -2,7 +2,7 @@
 
 void CRenderTarget::phase_smap_direct(CBackend& cmd_list, light* L, u32 sub_phase)
 {
-	ref_rt shadow_rt = RImplementation.o.ssfx_core && sub_phase < light::DirectionalDataCount
+	ref_rt shadow_rt = RImplementation.o.sun_cascade_cache && sub_phase < light::DirectionalDataCount
 		? rt_sun_smap_depth[sub_phase] : rt_smap_depth;
 	if (sub_phase == SE_SUN_RAIN_SMAP)
 	{

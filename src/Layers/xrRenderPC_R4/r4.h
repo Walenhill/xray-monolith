@@ -53,6 +53,7 @@ public:
 		u32 ssfx_ao : 1;
 		u32 ssfx_il : 1;
 		u32 ssfx_core : 1;
+		u32 sun_cascade_cache : 1;
 		u32 ssfx_bloom : 1;
 		u32 ssfx_sss : 1;
 		u32 ssfx_fog : 1;

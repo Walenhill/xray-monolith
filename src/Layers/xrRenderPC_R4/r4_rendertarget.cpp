@@ -784,14 +784,14 @@ CRenderTarget::CRenderTarget()
 		const u32 slices_num = RImplementation.o.support_rt_arrays ? light::DirectionalDataCount : 1;
 		rt_smap_depth.create(r2_RT_smap_depth, size, size, depth_format, 1, slices_num, false);
 
-        if (RImplementation.o.ssfx_core)
+        if (RImplementation.o.sun_cascade_cache)
         {
             LPCSTR smap_name[] = { r2_RT_sun_smap_depth0, r2_RT_sun_smap_depth1, r2_RT_sun_smap_depth2 };
 
             for (int i = 0; i < 3; ++i)
             {
                 int ResFactor = size;
-                if (ps_ssfx_sun_resolution[i] > 0)
+                if (RImplementation.o.ssfx_core && ps_ssfx_sun_resolution[i] > 0)
                     ResFactor = std::min(4096, std::max(512, int(ps_ssfx_sun_resolution[i])));
 
                 rt_sun_smap_depth[i].create(smap_name[i], ResFactor, ResFactor, depth_format);

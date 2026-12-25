@@ -38,7 +38,7 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
 		C.r_dx10Texture("s_accumulator", r2_RT_accum);
 		C.r_dx10Texture("s_lmap", r2_sunmask);
 
-		C.r_dx10Texture("s_smap", !RImplementation.o.ssfx_core ? r2_RT_smap_depth : r2_RT_sun_smap_depth0);
+		C.r_dx10Texture("s_smap", !RImplementation.o.sun_cascade_cache ? r2_RT_smap_depth : r2_RT_sun_smap_depth0);
 		C.r_dx10Texture("s_smap_minmax", r2_RT_smap_depth_minmax);
 
 		C.r_dx10Texture("s_ssfx_sss", r2_RT_ssfx_sss);
@@ -64,7 +64,7 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
 		C.r_dx10Texture("s_material", r2_material);
 		C.r_dx10Texture("s_accumulator", r2_RT_accum);
 		C.r_dx10Texture("s_lmap", r2_sunmask);
-		C.r_dx10Texture("s_smap", !RImplementation.o.ssfx_core ? r2_RT_smap_depth : r2_RT_sun_smap_depth1);
+		C.r_dx10Texture("s_smap", !RImplementation.o.sun_cascade_cache ? r2_RT_smap_depth : r2_RT_sun_smap_depth1);
 		C.r_dx10Texture("s_smap_minmax", r2_RT_smap_depth_minmax);
 
 		//C.r_dx10Texture("s_hud_mask", r2_RT_ssfx_hud);
@@ -90,7 +90,7 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
 		C.r_dx10Texture("s_material", r2_material);
 		C.r_dx10Texture("s_accumulator", r2_RT_accum);
 		C.r_dx10Texture("s_lmap", r2_sunmask);
-		C.r_dx10Texture("s_smap", !RImplementation.o.ssfx_core ? r2_RT_smap_depth : r2_RT_sun_smap_depth2);
+		C.r_dx10Texture("s_smap", !RImplementation.o.sun_cascade_cache ? r2_RT_smap_depth : r2_RT_sun_smap_depth2);
 
 		//C.r_dx10Texture("s_hud_mask", r2_RT_ssfx_hud);
 		C.r_dx10Texture("s_ssfx_sss", r2_RT_ssfx_sss);
@@ -139,7 +139,7 @@ void CBlender_accum_direct::Compile(CBlender_Compile& C)
 		C.r_dx10Texture("s_material", r2_material);
 		C.r_dx10Texture("s_accumulator", r2_RT_accum);
 		C.r_dx10Texture("s_lmap", r2_sunmask);
-		C.r_dx10Texture("s_smap", !RImplementation.o.ssfx_core ? r2_RT_smap_depth : r2_RT_sun_smap_depth0);
+		C.r_dx10Texture("s_smap", !RImplementation.o.sun_cascade_cache ? r2_RT_smap_depth : r2_RT_sun_smap_depth0);
 		C.r_dx10Texture("s_smap_minmax", r2_RT_smap_depth_minmax);
 
 		//C.r_dx10Texture("s_hud_mask", r2_RT_ssfx_hud);
@@ -200,7 +200,7 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
 		C.r_dx10Texture("s_material", r2_material);
 		C.r_dx10Texture("s_accumulator", r2_RT_accum);
 		C.r_dx10Texture("s_lmap", r2_sunmask);
-		C.r_dx10Texture("s_smap", !RImplementation.o.ssfx_core ? r2_RT_smap_depth : r2_RT_sun_smap_depth0);
+		C.r_dx10Texture("s_smap", !RImplementation.o.sun_cascade_cache ? r2_RT_smap_depth : r2_RT_sun_smap_depth0);
 
 		//C.r_dx10Texture("s_hud_mask", r2_RT_ssfx_hud);
 		C.r_dx10Texture("s_ssfx_sss", r2_RT_ssfx_sss);
@@ -227,7 +227,7 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
 		C.r_dx10Texture("s_material", r2_material);
 		C.r_dx10Texture("s_accumulator", r2_RT_accum);
 		C.r_dx10Texture("s_lmap", r2_sunmask);
-		C.r_dx10Texture("s_smap", !RImplementation.o.ssfx_core ? r2_RT_smap_depth : r2_RT_sun_smap_depth1);
+		C.r_dx10Texture("s_smap", !RImplementation.o.sun_cascade_cache ? r2_RT_smap_depth : r2_RT_sun_smap_depth1);
 
 		//C.r_dx10Texture("s_hud_mask", r2_RT_ssfx_hud);
 		C.r_dx10Texture("s_ssfx_sss", r2_RT_ssfx_sss);
@@ -252,7 +252,7 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
 		C.r_dx10Texture("s_material", r2_material);
 		C.r_dx10Texture("s_accumulator", r2_RT_accum);
 		C.r_dx10Texture("s_lmap", r2_sunmask);
-		C.r_dx10Texture("s_smap", !RImplementation.o.ssfx_core ? r2_RT_smap_depth : r2_RT_sun_smap_depth2);
+		C.r_dx10Texture("s_smap", !RImplementation.o.sun_cascade_cache ? r2_RT_smap_depth : r2_RT_sun_smap_depth2);
 
 		//C.r_dx10Texture("s_hud_mask", r2_RT_ssfx_hud);
 		C.r_dx10Texture("s_ssfx_sss", r2_RT_ssfx_sss);
@@ -307,7 +307,7 @@ void CBlender_accum_direct_msaa::Compile(CBlender_Compile& C)
 		C.r_dx10Texture("s_material", r2_material);
 		C.r_dx10Texture("s_accumulator", r2_RT_accum);
 		C.r_dx10Texture("s_lmap", r2_sunmask);
-		C.r_dx10Texture("s_smap", r2_RT_smap_depth);
+		C.r_dx10Texture("s_smap", !RImplementation.o.sun_cascade_cache ? r2_RT_smap_depth : r2_RT_sun_smap_depth0);
 		C.r_dx10Texture("s_smap_minmax", r2_RT_smap_depth_minmax);
 
 		//C.r_dx10Texture("s_hud_mask", r2_RT_ssfx_hud);

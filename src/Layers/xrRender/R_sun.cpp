@@ -37,7 +37,7 @@ void CRender::init_cacades()
 #if RENDER == R_R4
 static bool needs_sun_shadow_update(const CRender& renderer, u32 i)
 {
-	return !renderer.o.ssfx_core || renderer.m_sun_frame[i] == 0 || Device.dwFrame > renderer.m_sun_frame[i];
+	return !renderer.o.sun_cascade_cache || renderer.m_sun_frame[i] == 0 || Device.dwFrame > renderer.m_sun_frame[i];
 }
 #endif
 
@@ -111,8 +111,13 @@ void CRender::calculate_sun_cascades()
 		sun::cascade& cascade = m_sun_cascades[cascade_ind];
 
 #if RENDER == R_R4
+		if (o.sun_cascade_cache && !needs_sun_shadow_update(*this, cascade_ind))
+		{
+			dsgraph.sun_textures_ready = false;
+			return;
+		}
 		// Each gather owns its graph until the parallel capture joins.
-		dsgraph.sun_textures_ready = o.mt_render && o.support_rt_arrays && needs_sun_shadow_update(*this, cascade_ind);
+		dsgraph.sun_textures_ready = o.mt_render && o.support_rt_arrays;
 #endif
 		dsgraph.traverse(pOutdoorSector, cascade.cull_frustum, cascade.cull_COP, cascade.cull_xform);
 		dsgraph.r_dsgraph_capture(false, true);
@@ -283,8 +288,8 @@ void CRender::begin_smap_pass(u32 cascade_ind, bool translucent_shadows)
 	}
 	else
 	{
-		ref_rt shadow_rt = o.ssfx_core ? Target->rt_sun_smap_depth[cascade_ind] : Target->rt_smap_depth;
-		shadow_rt->set_slice_write(cmd_list.context_id, o.ssfx_core ? 0 : cascade_ind);
+		ref_rt shadow_rt = o.sun_cascade_cache ? Target->rt_sun_smap_depth[cascade_ind] : Target->rt_smap_depth;
+		shadow_rt->set_slice_write(cmd_list.context_id, o.sun_cascade_cache ? 0 : cascade_ind);
 		ID3DDepthStencilView* const zb = shadow_rt->get_ZB(cmd_list.context_id);
 		cmd_list.set_pass_targets(Target->rt_smap_surf, nullptr, nullptr, shadow_rt);
 		cmd_list.ClearZB(zb, 1.0f);
@@ -307,7 +312,7 @@ void CRender::calculate_sun_cascade(u32 cascade_ind, sun::cascade_frame& frame)
 	Fmatrix& cull_xform = cascade.cull_xform;
 	float smapsize = float(o.smapsize);
 #if RENDER == R_R4
-	if (o.ssfx_core)
+	if (o.sun_cascade_cache)
 		smapsize = float(Target->rt_sun_smap_depth[cascade_ind]->dwWidth);
 #endif
 	const float view_dim = smapsize;
@@ -486,7 +491,7 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 	light* fuckingsun = (light*)Lights.sun_adapted._get();
 	CDSGraphManager& dsgraph = DSGraphPool.get_context(m_sun_contexts[cascade_ind]);
 #if RENDER == R_R4
-	if (o.ssfx_core)
+	if (o.sun_cascade_cache)
 	{
 		const bool update_shadow = needs_sun_shadow_update(*this, cascade_ind);
 		if (update_shadow)
@@ -542,6 +547,13 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 #endif
 				finish_sun_shadow_map(*this, cascade_ind, dsgraph, bForward_Shadows);
             }
+#if RENDER == R_R4
+            else if (o.sun_cascade_cache)
+            {
+                // Clear cached cascade when no casters remain so stale shadows do not persist.
+                begin_smap_pass(cascade_ind, false);
+            }
+#endif
         }
 
         // End SMAP-render

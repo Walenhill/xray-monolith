@@ -593,7 +593,7 @@ void CRenderTarget::accum_direct_cascade(CBackend& cmd_list, u32 sub_phase, Fmat
 		cmd_list.set_c("m_shadow", m_shadow);
 		cmd_list.set_c("m_sunmask", m_clouds_shadow);
 
-        if (RImplementation.o.ssfx_core)
+        if (RImplementation.o.sun_cascade_cache)
             cmd_list.set_c("m_SMAP_res", rt_sun_smap_depth[sub_phase]->dwWidth, 0, 0, 0);
 
         cmd_list.set_c("m_cascade_id", sub_phase + 1, 0, 0, 0);
@@ -1242,7 +1242,7 @@ void CRenderTarget::accum_direct_volumetric(CBackend& cmd_list, u32 sub_phase, c
 			//if (b_HW_PCF) pszSMapName = r2_RT_smap_depth;
 			//else pszSMapName = r2_RT_smap_depth;
             char* smap_name[] = { r2_RT_sun_smap_depth0, r2_RT_sun_smap_depth1, r2_RT_sun_smap_depth2 };
-            pszSMapName = RImplementation.o.ssfx_core ? smap_name[sub_phase] : r2_RT_smap_depth;
+            pszSMapName = RImplementation.o.sun_cascade_cache ? smap_name[sub_phase] : r2_RT_smap_depth;
 		}
 		else pszSMapName = r2_RT_smap_surf;
 		//s_smap

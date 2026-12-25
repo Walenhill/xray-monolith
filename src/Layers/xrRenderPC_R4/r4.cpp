@@ -496,6 +496,7 @@ void CRender::create()
 	// Check if SSS shaders exist
 	string_path fn;
 	o.ssfx_core = FS.exist(fn, "$game_shaders$", "r3\\screenspace_common", ".h") ? 1 : 0;
+	o.sun_cascade_cache = (o.ssfx_core || ps_r2_sun_cascade_cache) ? 1 : 0;
 
     if (o.ssfx_core)
     {
@@ -521,6 +522,7 @@ void CRender::create()
 
     Msg("- Supports SSS UPDATE 24 Hotfix1 - MT [ Release ]");
 	Msg("- SSS CORE INSTALLED %i", o.ssfx_core);
+	Msg("- SUN CASCADE CACHE ENABLED %i", o.sun_cascade_cache);
 	Msg("- SSS HUD SHADER INSTALLED %i", o.ssfx_hud_raindrops);
 	Msg("- SSS MOTION VECTORS SHADER INSTALLED %i", o.ssfx_motionvectors);
 	Msg("- SSS RAIN SHADER INSTALLED %i", o.ssfx_rain);
