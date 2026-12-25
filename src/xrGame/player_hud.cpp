@@ -282,6 +282,19 @@ void attachable_hud_item::update(bool bForce)
 
 		hud_rotation.translate_over(m_parent->attached_item(0)->attach_mount_offset_pos());
 		m_item_transform.mulB_43(hud_rotation);
+
+		// Zone OS: keep modular scope root-bone scale synced every frame so toggling
+		// m_adjust_mode (e.g. weapon_cover_tilt) never leaves the scope stuck at scale 0 until reload.
+		if (m_model) {
+			u16 root_id = m_model->LL_GetBoneRoot();
+			CBoneInstance& root_binst = m_model->LL_GetBoneInstance(root_id);
+			float s = m_parent->attached_item(0)->attach_scale();
+			if (s > EPS_L) {
+				root_binst.set_callback_overwrite(TRUE);
+				root_binst.mTransform.identity();
+				root_binst.mTransform.scale(s, s, s);
+			}
+		}
 	}
 	else {
         m_item_transform_prev = m_item_transform;
@@ -775,6 +788,7 @@ player_hud::player_hud()
 	m_ik_shoulder_reference[0].identity();
 	m_ik_shoulder_reference[1].identity();
 	m_transform_2_prev.identity();
+	m_adjust_scale = 1.0f;
 	m_adjust_mode = false;
 	script_anim_part = u8(-1);
 	script_anim_last_part = u8(-1);

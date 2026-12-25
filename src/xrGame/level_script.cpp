@@ -1764,6 +1764,29 @@ void hud_adj_value(LPCSTR name, float val)
 
 void hud_adj_state(bool state)
 {
+	// Zone OS: when entering m_adjust_mode from Lua (e.g. weapon_cover_tilt), seed MAS
+	// attachment scale & mount/aim offsets from the active weapon/scope so legacy scripts
+	// that only initialize hands_position/orientation never shrink or misplace modular scopes.
+	if (state && !g_player_hud->m_adjust_mode)
+	{
+		attachable_hud_item* wpn = g_player_hud->attached_item(0);
+		if (wpn)
+		{
+			g_player_hud->m_adjust_scale = wpn->m_measures.m_attach_scale > EPS_L ? wpn->m_measures.m_attach_scale : 1.0f;
+			g_player_hud->m_adjust_offset[0][6] = wpn->m_measures.m_hands_offset[0][6];
+			g_player_hud->m_adjust_offset[1][6] = wpn->m_measures.m_hands_offset[1][6];
+			g_player_hud->m_adjust_offset[0][7] = wpn->m_measures.m_hands_offset[0][7];
+			g_player_hud->m_adjust_offset[1][7] = wpn->m_measures.m_hands_offset[1][7];
+		}
+		attachable_hud_item* scope = g_player_hud->attached_item(SCOPE_ATTACH_IDX);
+		if (scope)
+		{
+			g_player_hud->m_adjust_offset[0][8] = scope->m_measures.m_hands_offset[0][1];
+			g_player_hud->m_adjust_offset[1][8] = scope->m_measures.m_hands_offset[1][1];
+			g_player_hud->m_adjust_offset[0][9] = scope->m_measures.m_hands_offset[0][3];
+			g_player_hud->m_adjust_offset[1][9] = scope->m_measures.m_hands_offset[1][3];
+		}
+	}
 	g_player_hud->m_adjust_mode = state;
 }
 

@@ -813,7 +813,7 @@ void CRenderTarget::phase_combine()
             u_setrt(RCache, rt_ssfx_taa_data, NULL, NULL, NULL, rt_tempzb->pZRT);
             RImplementation.GMBase.r_dsgraph_render_hudfull();
 
-            if (scope_3D_fake_enabled)
+            if (scope_3D_fake_enabled && s_ssfx_3dss_mask)
                 RImplementation.GMBase.r_dsgraph_render_ScopeSorted_fix(0); // 3DSS Scope
         }
 
@@ -830,16 +830,19 @@ void CRenderTarget::phase_combine()
             if (!RImplementation.GMBase.RGraph.mapScopeHUDFix.empty())
             {
                 PIX_EVENT(SCOPE_RENDERING_3DSS);
-                // Scope mask
-                FLOAT ColorRGBA[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-                HW.get_context(CHW::IMM_CTX_ID)->ClearRenderTargetView(rt_ssfx_3dssmask->pRT, ColorRGBA);
+                if (s_ssfx_3dss_mask && s_ssfx_3dss_edge)
+                {
+                    // Scope mask
+                    FLOAT ColorRGBA[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+                    HW.get_context(CHW::IMM_CTX_ID)->ClearRenderTargetView(rt_ssfx_3dssmask->pRT, ColorRGBA);
 
-                u_setrt(RCache, rt_ssfx_3dssmask, 0, 0, rt_tempzb->pZRT);
-                RImplementation.GMBase.r_dsgraph_render_ScopeSorted_fix(0); // Mask
+                    u_setrt(RCache, rt_ssfx_3dssmask, 0, 0, rt_tempzb->pZRT);
+                    RImplementation.GMBase.r_dsgraph_render_ScopeSorted_fix(0); // Mask
 
-                // Dilated mask
-                u_setrt(RCache, rt_sceneAA, 0, 0, 0);
-                RImplementation.GMBase.r_dsgraph_render_ScopeSorted_fix(1); // Border fix
+                    // Dilated mask
+                    u_setrt(RCache, rt_sceneAA, 0, 0, 0);
+                    RImplementation.GMBase.r_dsgraph_render_ScopeSorted_fix(1); // Border fix
+                }
 
                 phase_3DSSReticle(); // Redotix99: for 3D Shader Based Scopes
             }
