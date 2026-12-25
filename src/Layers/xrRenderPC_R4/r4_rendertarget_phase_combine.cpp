@@ -7,6 +7,49 @@ void bus_readback_capture(u32 source, ID3D11Resource* res);
 
 #include "NGXWrapper.h"
 
+extern float scope_radius;
+
+namespace
+{
+bool shader_uses_texture(const ref_shader& sh, LPCSTR tex_name)
+{
+	if (!sh)
+		return false;
+	for (u32 e = 0; e < SHADER_ELEMENTS_MAX; ++e)
+	{
+		const ref_selement& el = sh->E[e];
+		if (!el)
+			continue;
+		for (u32 p = 0; p < el->passes.size(); ++p)
+		{
+			const ref_pass& pass = el->passes[p];
+			if (!pass || !pass->T)
+				continue;
+			for (const auto& entry : *pass->T)
+			{
+				if (entry.second && entry.second->cName == tex_name)
+					return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool shader_lut_is_active(const ref_shader& sh)
+{
+	if (!sh || !sh->E[0] || sh->E[0]->passes.empty())
+		return false;
+	const ref_pass& pass = sh->E[0]->passes[0];
+	if (!pass)
+		return false;
+	if (pass->T && pass->T->size() > 1)
+		return true;
+	if (pass->constants && pass->constants->get("lut_control") != nullptr)
+		return true;
+	return false;
+}
+}
+
 #define STENCIL_CULL 0
 
 void CRenderTarget::DoAsyncScreenshot()
@@ -346,7 +389,8 @@ void CRenderTarget::phase_combine()
 		}
 	}
 
-	//Copy previous rt
+	//Copy previous rt only when a downstream consumer (SSR, water, glass) actually reads rt_Generic_temp
+	if (RImplementation.o.ssfx_ssr || RImplementation.o.ssfx_water || RImplementation.o.ssfx_glass || !RImplementation.GMBase.RGraph.mapWater.empty())
 	{
 		PIX_EVENT(copy_generic_temp);
 		if (!RImplementation.o.dx10_msaa)
@@ -580,28 +624,64 @@ void CRenderTarget::phase_combine()
     // Vanilla Path -------------------------------------------
     if (!RImplementation.o.ssfx_core)
     {
-        if (scope_3D_fake_enabled)
+        const bool has_3d_scope = scope_3D_fake_enabled &&
+            (!RImplementation.GMBase.RGraph.mapScopeHUDSorted.empty() ||
+             !RImplementation.GMBase.RGraph.mapScopeCamAttachedSorted.empty());
+
+        const bool fakescope_active = scope_fake_enabled &&
+            g_pGamePersistent && g_pGamePersistent->m_pGShaderConstants &&
+            g_pGamePersistent->m_pGShaderConstants->hud_params.x > 0.f &&
+            scope_radius > 0.f;
+
+        if (has_3d_scope)
         {
             PIX_EVENT(phase_3DSSReticle);
             phase_3DSSReticle(); // Redotix99: for 3D Shader Based Scopes
         }
 
-        //Compute blur textures
-        //if (!Device.m_SecondViewport.IsSVPFrame()) // Temp fix for blur buffer and SVP
+        // Compute blur pyramid only when at least one active postprocess pass samples s_blur_2/4/8
+        const bool need_blur =
+            ps_r2_ls_flags.test(R2FLAG_DOF) ||
+            ps_r2_mask_control.x > 0 ||
+            ps_r2_nightvision > 0 ||
+            ps_r2_heatvision > 0 ||
+            fakescope_active ||
+            has_3d_scope;
+
+        if (need_blur)
         {
             PIX_EVENT(phase_blur);
             phase_blur();
         }
 
-        //Compute bloom (new)
-        /* if (RImplementation.o.ssfx_bloom)
+        // Reflection-cached checks: skip no-op passthrough LUT and unused pp_bloom automatically.
+        static const Shader* s_cached_combine_ptr = nullptr;
+        static const Shader* s_cached_lut_ptr = nullptr;
+        static bool s_pp_bloom_used = true;
+        static bool s_lut_active = true;
+
+        if (s_cached_combine_ptr != s_combine._get() || s_cached_lut_ptr != s_lut._get())
         {
-            if (!Device.m_SecondViewport.IsSVPFrame())
-                phase_ssfx_bloom();
-            else
-                HW.get_context(CHW::IMM_CTX_ID)->ClearRenderTargetView(rt_ssfx_bloom1->pRT, ColorRGBA);
+            s_cached_combine_ptr = s_combine._get();
+            s_cached_lut_ptr = s_lut._get();
+            s_pp_bloom_used = shader_uses_texture(s_combine, r2_RT_pp_bloom) ||
+                shader_uses_texture(s_nightvision, r2_RT_pp_bloom);
+            if (!s_pp_bloom_used && RImplementation.o.dx10_msaa)
+            {
+                for (u32 i = 0; i < RImplementation.o.dx10_msaa_samples; ++i)
+                {
+                    if (shader_uses_texture(s_combine_msaa[i], r2_RT_pp_bloom))
+                    {
+                        s_pp_bloom_used = true;
+                        break;
+                    }
+                }
+            }
+            s_lut_active = shader_lut_is_active(s_lut);
+            Msg("- [ZoneOS] PostFX reflection: pp_bloom_used=%d, lut_active=%d", s_pp_bloom_used ? 1 : 0, s_lut_active ? 1 : 0);
         }
-        else*/
+
+        if (s_pp_bloom_used)
         {
             PIX_EVENT(phase_pp_bloom);
             phase_pp_bloom();
@@ -613,6 +693,7 @@ void CRenderTarget::phase_combine()
             phase_dof();
         }
 
+        if (s_lut_active)
         {
             PIX_EVENT(phase_lut);
             phase_lut();
@@ -645,7 +726,7 @@ void CRenderTarget::phase_combine()
         }
         //--DSR-- HeatVision_end
 
-        if (scope_fake_enabled)
+        if (fakescope_active)
         {
             PIX_EVENT(phase_fakescope);
             phase_fakescope(); //crookr

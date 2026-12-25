@@ -496,7 +496,11 @@ void CRender::render_sun_cascade(u32 cascade_ind)
 		const bool update_shadow = needs_sun_shadow_update(*this, cascade_ind);
 		if (update_shadow)
 		{
-			m_sun_frame[cascade_ind] = Device.dwFrame + u32(ps_ssfx_sun_delay[cascade_ind]);
+			u32 delay = u32(ps_ssfx_sun_delay[cascade_ind]);
+			// Stagger cascade 2 by +1 frame on its initial prime so middle & far cascades do not spike together.
+			if (cascade_ind == SE_SUN_FAR && m_sun_frame[cascade_ind] == 0 && delay > 0 && u32(ps_ssfx_sun_delay[SE_SUN_MIDDLE]) > 0)
+				delay += 1;
+			m_sun_frame[cascade_ind] = Device.dwFrame + delay;
 			m_sun_savematrix[cascade_ind] = m_sun_cascades[cascade_ind].cull_xform;
 		}
 		fuckingsun->X.D[cascade_ind].combine = m_sun_savematrix[cascade_ind];
