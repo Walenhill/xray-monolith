@@ -281,8 +281,12 @@ void CRender::Render()
 		Target->disable_aniso();
 	}
 
-	//  Redotix99: for 3D Shader Based Scopes 	
-	if (scope_3D_fake_enabled)
+	//  Redotix99: for 3D Shader Based Scopes (skip full-res D24S8 copy when no 3D scope or SSS consumer is active)
+	if (scope_3D_fake_enabled && (o.ssfx_core ||
+		!GMBase.RGraph.mapScopeHUD.empty() ||
+		!GMBase.RGraph.mapScopeCamAttached.empty() ||
+		!GMBase.RGraph.mapScopeHUDSorted.empty() ||
+		!GMBase.RGraph.mapScopeCamAttachedSorted.empty()))
 	{
 		PIX_EVENT(DEFER_SCOPE_ZB_COPY);
 		ID3D11Resource* zbuffer_res;

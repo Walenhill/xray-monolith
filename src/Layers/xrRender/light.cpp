@@ -549,10 +549,12 @@ void light::optimize_smap_size()
 	float	factor4				= powf	(widefactor, 0.5f);		// make it linear ???
 	float	factor				= ps_r2_ls_squality * factor0 /** factor1*/ * factor2 * factor3 * factor4;
 	
-	// final size calc
-	u32 _size					= iFloor( factor * SMAP_adapt_optimal );
-	if (_size<SMAP_adapt_min)	_size	= SMAP_adapt_min;
-	if (_size>SMAP_adapt_max)	_size	= SMAP_adapt_max;
+	// final size calc (adaptive bounds controlled by r2_local_smap_min / r2_local_smap_max)
+	const u32 smap_min = u32(clampr(ps_r2_local_smap_min, 128, 768));
+	const u32 smap_max = u32(clampr(ps_r2_local_smap_max, int(smap_min), 1536));
+	u32 _size					= iFloor( factor * float(SMAP_adapt_optimal) );
+	if (_size < smap_min)		_size	= smap_min;
+	if (_size > smap_max)		_size	= smap_max;
 	int _epsilon				= iCeil	(float(_size)*0.01f);
 	int _diff					= _abs	(int(_size)-int(_cached_size));
 	X.S.size					= (_diff>=_epsilon)?_size:_cached_size;

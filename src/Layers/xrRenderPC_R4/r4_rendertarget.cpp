@@ -791,7 +791,7 @@ CRenderTarget::CRenderTarget()
             for (int i = 0; i < 3; ++i)
             {
                 int ResFactor = size;
-                if (RImplementation.o.ssfx_core && ps_ssfx_sun_resolution[i] > 0)
+                if (ps_ssfx_sun_resolution[i] > 0)
                     ResFactor = std::min(4096, std::max(512, int(ps_ssfx_sun_resolution[i])));
 
                 rt_sun_smap_depth[i].create(smap_name[i], ResFactor, ResFactor, depth_format);
@@ -800,7 +800,8 @@ CRenderTarget::CRenderTarget()
 
 		if (RImplementation.o.dx10_minmax_sm)
 		{
-			rt_smap_depth_minmax.create(r2_RT_smap_depth_minmax, size / 4, size / 4, D3DFMT_R32F);
+			const u32 minmax_src = RImplementation.o.sun_cascade_cache ? rt_sun_smap_depth[0]->dwWidth : size;
+			rt_smap_depth_minmax.create(r2_RT_smap_depth_minmax, minmax_src / 4, minmax_src / 4, D3DFMT_R32F);
 			CBlender_createminmax TempBlender;
 			s_create_minmax_sm.create(&TempBlender, "null");
 		}
