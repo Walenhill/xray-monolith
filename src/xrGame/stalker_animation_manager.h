@@ -197,6 +197,7 @@ public:
 	void play_delayed_callbacks();
 
 public:
+	bool has_animation(LPCSTR animation) const;
 	void add_script_animation(LPCSTR animation, bool hand_usage = false, bool use_movement_controller = false);
 	void add_script_animation(LPCSTR animation, bool hand_usage, Fvector position, Fvector rotation,
 	                          bool local_animation);

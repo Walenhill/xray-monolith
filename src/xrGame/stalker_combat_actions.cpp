@@ -53,6 +53,45 @@ u32   g_ai_cover_detour_time     = 120000;
 float g_ai_close_move_distance         = 1.5f;
 u32   g_ai_crouch_look_out_delta       = 5000;
 u32   g_ai_wait_in_smart_cover_time    = 30000;
+extern int g_ai_zone_os_blind_fire;
+
+namespace
+{
+	// Zone OS Phase F10: geometry-verified low-cover check for over-cover ("Somali") blind fire.
+	// Requires BOTH a solid low obstacle directly in front of crouched chest (y + 0.90m, < 2.1m)
+	// AND clear firing space above the barricade (y + 1.64m, > 3.2m) so NPCs NEVER blind-fire
+	// in open fields or straight into tall concrete walls!
+	bool zone_os_can_blind_fire_over_cover(const CAI_Stalker& npc, const Fvector& enemy_lkp)
+	{
+		Fvector dir;
+		dir.sub(enemy_lkp, npc.Position());
+		dir.y = 0.0f;
+		const float dist_xz = dir.magnitude();
+		if (dist_xz < 7.0f || dist_xz > 55.0f)
+			return false;
+		dir.div(dist_xz);
+
+		Fvector low_origin = npc.Position();
+		low_origin.y += 0.90f;
+		collide::rq_result rq_low;
+		const BOOL low_blocked = Level().ObjectSpace.RayPick(
+			low_origin, dir, 2.2f, collide::rqtStatic, rq_low, const_cast<CAI_Stalker*>(&npc)
+		);
+		if (!low_blocked || rq_low.range > 2.1f || rq_low.range < 0.25f)
+			return false;
+
+		Fvector high_origin = npc.Position();
+		high_origin.y += 1.64f;
+		collide::rq_result rq_high;
+		const BOOL high_blocked = Level().ObjectSpace.RayPick(
+			high_origin, dir, 3.4f, collide::rqtStatic, rq_high, const_cast<CAI_Stalker*>(&npc)
+		);
+		if (high_blocked && rq_high.range < 3.2f)
+			return false;
+
+		return true;
+	}
+}
 
 using namespace StalkerSpace;
 using namespace StalkerDecisionSpace;
@@ -551,6 +590,11 @@ void CStalkerActionTakeCover::initialize()
 
 void CStalkerActionTakeCover::finalize()
 {
+	if (object().is_blind_firing() || object().blind_fire_expired())
+	{
+		object().stop_blind_fire();
+		object().animation().clear_script_animations();
+	}
 	inherited::finalize();
 }
 
@@ -651,11 +695,52 @@ void CStalkerActionTakeCover::execute()
 
 	if (object().memory().visual().visible_now(enemy))
 	{
+		if (object().is_blind_firing())
+		{
+			object().stop_blind_fire();
+			object().animation().clear_script_animations();
+		}
 		object().sight().setup(CSightAction(enemy, true, true));
 		fire();
 	}
 	else
 	{
+		// Zone OS Phase F10: geometry-verified over-cover ("Somali") blind fire while pinned behind a real low barricade
+		bool blind_firing_now = object().is_blind_firing();
+		if (g_ai_zone_os_blind_fire
+			&& !blind_firing_now
+			&& object().movement().path_completed()
+			&& object().get_suppression() >= 0.55f
+			&& object().can_start_blind_fire()
+			&& object().best_weapon()
+			&& object().animation().has_animation("loophole_crouch_front_attack_shoot_0")
+			&& zone_os_can_blind_fire_over_cover(object(), mem_object.m_object_params.m_position))
+		{
+			const int wtype = object().best_weapon()->object().ef_weapon_type();
+			if (wtype == 6 || wtype == 7 || wtype == 8 || wtype == 9 || wtype == 10)
+			{
+				object().start_blind_fire(1900, 6800);
+				blind_firing_now = true;
+			}
+		}
+
+		if (blind_firing_now && g_ai_zone_os_blind_fire)
+		{
+			object().movement().set_body_state(eBodyStateCrouch);
+			object().sight().setup(CSightAction(SightManager::eSightTypePosition, mem_object.m_object_params.m_position, true));
+			if (object().animation().script_animations().empty())
+			{
+				object().animation().add_script_animation("loophole_crouch_front_attack_shoot_0", true, false);
+			}
+			fire();
+			return;
+		}
+		else if (object().blind_fire_expired())
+		{
+			object().stop_blind_fire();
+			object().animation().clear_script_animations();
+		}
+
 		aim_ready();
 		//Alundaio: Prevent stalkers from staring at floor or ceiling for this action
 		u32 const level_time = object().memory().visual().visible_object_time_last_seen(mem_object.m_object);

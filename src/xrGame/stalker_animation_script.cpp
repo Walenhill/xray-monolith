@@ -48,6 +48,13 @@ void CStalkerAnimationManager::script_play_callback(CBlend* blend)
 	pair.on_animation_end();
 }
 
+bool CStalkerAnimationManager::has_animation(LPCSTR animation) const
+{
+	if (!m_skeleton_animated || !animation || !animation[0])
+		return false;
+	return !!m_skeleton_animated->ID_Cycle_Safe(animation);
+}
+
 void CStalkerAnimationManager::add_script_animation(LPCSTR animation, bool hand_usage, Fvector position,
                                                     Fvector rotation, bool local_animation)
 {

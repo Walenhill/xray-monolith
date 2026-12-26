@@ -137,10 +137,24 @@ private:
 	float m_fRankVisibility;
 	float m_fRankImmunity;
 	float m_fSuppressionLevel;
+	mutable u32 m_dwEnemyAcquireTime;
+	mutable u32 m_dwLastVisContactMs;
+	mutable u16 m_uLastAcquireEnemyId;
+	u32 m_dwBlindFireUntil;
+	u32 m_dwBlindFireCooldownUntil;
 
 public:
 	IC void  set_suppression(float v) { m_fSuppressionLevel = clampr(v, 0.0f, 1.0f); }
 	IC float get_suppression() const  { return m_fSuppressionLevel; }
+	IC bool  is_blind_firing() const  { return m_dwBlindFireUntil != 0 && Device.dwTimeGlobal < m_dwBlindFireUntil; }
+	IC bool  blind_fire_expired() const { return m_dwBlindFireUntil != 0 && Device.dwTimeGlobal >= m_dwBlindFireUntil; }
+	IC bool  can_start_blind_fire() const { return Device.dwTimeGlobal >= m_dwBlindFireCooldownUntil; }
+	IC void  start_blind_fire(u32 duration_ms, u32 cooldown_ms)
+	{
+		m_dwBlindFireUntil = Device.dwTimeGlobal + duration_ms;
+		m_dwBlindFireCooldownUntil = Device.dwTimeGlobal + duration_ms + cooldown_ms;
+	}
+	IC void  stop_blind_fire() { m_dwBlindFireUntil = 0; }
 
 	// best item/ammo selection members
 public:

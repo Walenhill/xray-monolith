@@ -71,6 +71,8 @@ static float const min_throw_distance = 10.f;
 
 float g_dispersion_base = 1.0f;
 float g_dispersion_factor = 1.0f;
+int   g_ai_zone_os_honest_ballistics = 1;
+int   g_ai_zone_os_blind_fire = 1;
 
 float CAI_Stalker::GetWeaponAccuracy() const
 {
@@ -139,6 +141,63 @@ float CAI_Stalker::GetWeaponAccuracy() const
 		base *= (1.0f + m_fSuppressionLevel * 1.8f);
 	}
 
+	// Zone OS Phase F10: honest human aim-acquisition inertia, weapon-class distance dispersion
+	// (ends 100m sawed-off shotgun sniping & 0.15s laser snap headshots), and blind-fire spray!
+	if (g_ai_zone_os_honest_ballistics)
+	{
+		const CEntityAlive* enemy = memory().enemy().selected();
+		if (enemy)
+		{
+			const u32 now = Device.dwTimeGlobal;
+			const u16 eid = enemy->ID();
+			if (eid != m_uLastAcquireEnemyId || (now > m_dwLastVisContactMs + 2500))
+			{
+				m_uLastAcquireEnemyId = eid;
+				m_dwEnemyAcquireTime = now;
+			}
+			m_dwLastVisContactMs = now;
+
+			// 1. Human target-acquisition inertia on first 1.2s of visual contact
+			if (now >= m_dwEnemyAcquireTime)
+			{
+				const u32 elapsed = now - m_dwEnemyAcquireTime;
+				if (elapsed < 1200)
+				{
+					const float t = 1.0f - (float(elapsed) / 1200.0f);
+					base *= (1.0f + t * 1.45f);
+				}
+			}
+
+			// 2. Weapon-class distance falloff: shotguns/pistols/SMGs lose long-range precision realistically
+			if (W)
+			{
+				const float dist = Position().distance_to(enemy->Position());
+				const u32 wtype = W->ef_weapon_type();
+				if (wtype == 9 && dist > 28.0f) // Shotguns / sawed-offs
+				{
+					const float over = clampr((dist - 28.0f) / 38.0f, 0.0f, 1.0f);
+					base *= (1.0f + over * 2.8f);
+				}
+				else if (wtype == 5 && dist > 25.0f) // Pistols
+				{
+					const float over = clampr((dist - 25.0f) / 35.0f, 0.0f, 1.0f);
+					base *= (1.0f + over * 2.4f);
+				}
+				else if (wtype == 6 && dist > 42.0f) // SMGs
+				{
+					const float over = clampr((dist - 42.0f) / 48.0f, 0.0f, 1.0f);
+					base *= (1.0f + over * 1.9f);
+				}
+			}
+		}
+	}
+
+	// 3. Over-cover "Somali" blind fire always sprays wide suppressive bursts over the barricade
+	if (is_blind_firing())
+	{
+		base *= 3.4f;
+	}
+
 	::luabind::functor<float> func;
 	if (ai().script_engine().functor("_g.CAI_Stalker__GetWeaponAccuracy", func))
 	{
@@ -188,6 +247,34 @@ void CAI_Stalker::g_fireParams(const CHudItem* pHudItem, Fvector& P, Fvector& D)
 	{
 		P = weapon->get_LastFP();
 		D = weapon->get_LastFD();
+		VERIFY(!fis_zero(D.square_magnitude()));
+		return;
+	}
+
+	// Zone OS Phase F10: over-cover blind fire fires from raised-arm height above verified low cover
+	// toward enemy LKP so rounds clear the barricade cleanly instead of hitting the NPC's own cover.
+	if (is_blind_firing())
+	{
+		P = Position();
+		P.y += 1.66f;
+		const CEntityAlive* enemy = memory().enemy().selected();
+		if (enemy)
+		{
+			Fvector target = known_enemy_position(enemy);
+			target.y += 1.15f;
+			D.sub(target, P);
+			if (D.square_magnitude() > EPS_S)
+				D.normalize();
+			else
+				D = eye_matrix.k;
+		}
+		else
+		{
+			D = eye_matrix.k;
+		}
+		P.mad(D, 0.45f);
+		if (weapon_shot_effector().IsActive())
+			D = weapon_shot_effector_direction(D);
 		VERIFY(!fis_zero(D.square_magnitude()));
 		return;
 	}

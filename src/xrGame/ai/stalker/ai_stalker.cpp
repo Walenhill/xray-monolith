@@ -89,7 +89,12 @@ CAI_Stalker::CAI_Stalker() :
 	m_take_items_enabled(true),
 	m_death_sound_enabled(true),
 	m_movement_hold(false),
-	m_fSuppressionLevel(0.f)
+	m_fSuppressionLevel(0.f),
+	m_dwEnemyAcquireTime(0),
+	m_dwLastVisContactMs(0),
+	m_uLastAcquireEnemyId(u16(-1)),
+	m_dwBlindFireUntil(0),
+	m_dwBlindFireCooldownUntil(0)
 {
 	m_pPhysics_support = NULL;
 	m_animation_manager = NULL;

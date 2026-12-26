@@ -32,7 +32,7 @@
 
 float g_ai_vision_speed_boost = 1.0f;
 int   g_ai_zone_os_honest_vision = 1;
-float g_ai_zone_os_foliage_atten = 0.45f;
+float g_ai_zone_os_foliage_atten = 0.30f;
 
 namespace
 {
@@ -377,12 +377,20 @@ float CVisualMemoryManager::object_visible_distance(const CGameObject* game_obje
 		if (const CActor* actor = smart_cast<const CActor*>(game_object))
 		{
 			const u32 mstate = actor->MovingState();
+			const bool actor_still = !(mstate & (mcFwd | mcBack | mcLStrafe | mcRStrafe));
 			if ((mstate & mcCrouch) && (mstate & mcAccel))
-				distance *= 0.65f; // low crouch in grass/cover
+			{
+				// Deep crouch in grass/brush: compensates for DetailManager grass lacking CDB collision
+				distance *= actor_still ? 0.48f : 0.58f;
+			}
 			else if (mstate & mcCrouch)
-				distance *= 0.82f;
+			{
+				distance *= actor_still ? 0.72f : 0.80f;
+			}
 			else if (mstate & mcSprint)
+			{
 				distance *= 1.15f;
+			}
 
 			float beam_dot = -1.0f;
 			if (zone_os_actor_torch_beam(actor, eye_position, beam_dot))
@@ -413,9 +421,9 @@ float CVisualMemoryManager::object_luminocity(const CGameObject* game_object) co
 		{
 			const u32 mstate = actor->MovingState();
 			if ((mstate & mcCrouch) && (mstate & mcAccel))
-				luminocity *= 0.72f;
+				luminocity *= 0.58f;
 			else if (mstate & mcCrouch)
-				luminocity *= 0.88f;
+				luminocity *= 0.82f;
 
 			Fvector viewer_pos = m_object ? m_object->Position() : actor->Position();
 			float beam_dot = -1.0f;
@@ -469,12 +477,25 @@ float CVisualMemoryManager::get_visible_value(const CGameObject* game_object, fl
 	if (distance <= always_visible_distance + EPS_L)
 		return (current_state().m_visibility_threshold);
 
+	float stance_speed_mult = 1.0f;
+	if (g_ai_zone_os_honest_vision)
+	{
+		if (const CActor* actor = smart_cast<const CActor*>(game_object))
+		{
+			const u32 mstate = actor->MovingState();
+			if ((mstate & mcCrouch) && (mstate & mcAccel) && object_velocity < 1.2f)
+				stance_speed_mult = 0.65f;
+			else if ((mstate & mcCrouch) && object_velocity < 1.0f)
+				stance_speed_mult = 0.82f;
+		}
+	}
+
 	//Alundaio: hijack not_yet_visible_object to lua
 	::luabind::functor<float> funct;
 	if (ai().script_engine().functor("visual_memory_manager.get_visible_value", funct))
 		return (funct(m_object ? m_object->lua_game_object() : 0, game_object ? game_object->lua_game_object() : 0,
 		              time_delta, current_state().m_time_quant, luminocity, current_state().m_velocity_factor,
-		              object_velocity, distance, object_distance, always_visible_distance)) * g_ai_vision_speed_boost * m_vision_speed;
+		              object_velocity, distance, object_distance, always_visible_distance)) * g_ai_vision_speed_boost * m_vision_speed * stance_speed_mult;
 	//-Alundaio
 
 	return (
@@ -484,7 +505,7 @@ float CVisualMemoryManager::get_visible_value(const CGameObject* game_object, fl
 		(1.f + current_state().m_velocity_factor * object_velocity) *
 		(distance - object_distance) /
 		(distance - always_visible_distance)
-	) * g_ai_vision_speed_boost * m_vision_speed;
+	) * g_ai_vision_speed_boost * m_vision_speed * stance_speed_mult;
 }
 
 CNotYetVisibleObject* CVisualMemoryManager::not_yet_visible_object(const CGameObject* game_object)

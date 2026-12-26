@@ -25,6 +25,7 @@
 using namespace StalkerSpace;
 
 float g_ai_aim_fire_angle = PI_DIV_8; // Replaced start_fire_angle_difference constant for Modded Exes config
+extern int g_ai_zone_os_honest_ballistics;
 
 CStalkerActionCombatBase::CStalkerActionCombatBase(CAI_Stalker* object, LPCSTR action_name) :
 	inherited(object, action_name)
@@ -68,6 +69,18 @@ void CStalkerActionCombatBase::fire()
 
 	u32 min_queue_size, max_queue_size, min_queue_interval, max_queue_interval;
 	float distance = enemy_position.distance_to(object_position);
+
+	// Zone OS Phase F10: stop absurd 90m shotgun/pistol sniping — hold aim and close distance instead!
+	if (g_ai_zone_os_honest_ballistics && !object().is_blind_firing() && object().best_weapon())
+	{
+		const int wtype = object().best_weapon()->object().ef_weapon_type();
+		if ((wtype == 9 && distance > 52.0f) || (wtype == 5 && distance > 46.0f))
+		{
+			aim_ready();
+			return;
+		}
+	}
+
 	select_queue_params(distance, min_queue_size, max_queue_size, min_queue_interval, max_queue_interval);
 	object().CObjectHandler::set_goal(eObjectActionFire1, object().best_weapon(), min_queue_size, max_queue_size,
 	                                  min_queue_interval, max_queue_interval);
