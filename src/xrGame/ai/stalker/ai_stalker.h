@@ -136,6 +136,11 @@ private:
 	float m_fRankDisperison;
 	float m_fRankVisibility;
 	float m_fRankImmunity;
+	float m_fSuppressionLevel;
+
+public:
+	IC void  set_suppression(float v) { m_fSuppressionLevel = clampr(v, 0.0f, 1.0f); }
+	IC float get_suppression() const  { return m_fSuppressionLevel; }
 
 	// best item/ammo selection members
 public:

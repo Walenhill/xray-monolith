@@ -1116,6 +1116,10 @@ public:
 	// priler: returns true if a non-radioactive restrictor zone is currently touching this character
 	bool inside_anomaly();
 
+	// Zone OS Phase F9: native C++ stalker suppression level (0.0 .. 1.0)
+	void set_suppression(float v);
+	float get_suppression();
+
 	//Weapon
 	void Weapon_AddonAttach(CScriptGameObject* item);
 	void Weapon_AddonDetach(LPCSTR item_section, bool b_spawn_item = true);

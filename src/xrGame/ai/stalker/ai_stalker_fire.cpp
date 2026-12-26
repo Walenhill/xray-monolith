@@ -133,6 +133,12 @@ float CAI_Stalker::GetWeaponAccuracy() const
 			base *= (m_disp_run_stand * g_dispersion_factor + g_dispersion_base); // fallback to worst aim if state could not determined, this should never happen (tm)
 	}
 
+	// Zone OS Phase F9: native C++ suppression accuracy penalty (up to 2.8x dispersion when pinned)
+	if (m_fSuppressionLevel > EPS_L)
+	{
+		base *= (1.0f + m_fSuppressionLevel * 1.8f);
+	}
+
 	::luabind::functor<float> func;
 	if (ai().script_engine().functor("_g.CAI_Stalker__GetWeaponAccuracy", func))
 	{

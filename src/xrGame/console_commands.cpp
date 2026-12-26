@@ -231,6 +231,9 @@ extern u32 ENEMY_INERTIA_TIME_FROM_ACTOR;
 extern u32 ENEMY_INERTIA_TIME_SEARCH;
 
 extern float g_ai_vision_speed_boost;
+extern int   g_ai_zone_os_honest_vision;
+extern float g_ai_zone_os_foliage_atten;
+extern float g_ai_zone_os_sound_occlusion;
 extern float g_ai_reload_threshold;
 extern float g_ai_aim_fire_angle;
 int g_ai_hold_position_inertia_base = 1000;
@@ -3000,6 +3003,9 @@ void CCC_RegisterCommands()
     CMD4(CCC_Integer, "ai_enhanced_vision", &g_ai_enhanced_vision, 0, 1);
 
     CMD4(CCC_Float, "ai_vision_speed_boost", &g_ai_vision_speed_boost, 0.1f, 10.0f);
+    CMD4(CCC_Integer, "ai_zone_os_honest_vision", &g_ai_zone_os_honest_vision, 0, 1);
+    CMD4(CCC_Float, "ai_zone_os_foliage_atten", &g_ai_zone_os_foliage_atten, 0.1f, 1.0f);
+    CMD4(CCC_Float, "ai_zone_os_sound_occlusion", &g_ai_zone_os_sound_occlusion, 0.1f, 1.0f);
     CMD4(CCC_Float, "ai_reload_threshold", &g_ai_reload_threshold, 0.01f, 1.0f);
     CMD4(CCC_Float, "ai_aim_fire_angle", &g_ai_aim_fire_angle, 0.0f, PI);
 

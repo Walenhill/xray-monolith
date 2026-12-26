@@ -20,15 +20,45 @@
 #include "ai_space.h"
 #include "profiler.h"
 #include "actor.h"
+#include "Torch.h"
+#include "Inventory.h"
+#include "../xrEngine/Environment.h"
 #include "../xrEngine/camerabase.h"
 #include "gamepersistent.h"
 #include "actor_memory.h"
-#include "client_spawn_manager.h"
 #include "client_spawn_manager.h"
 #include "memory_manager.h"
 #include "ai/monsters/basemonster/base_monster.h"
 
 float g_ai_vision_speed_boost = 1.0f;
+int   g_ai_zone_os_honest_vision = 1;
+float g_ai_zone_os_foliage_atten = 0.45f;
+
+namespace
+{
+	// Helper: returns active torch beam alignment dot(actor_cam_dir, dir_actor_to_npc)
+	// and true if actor currently has an active CTorch. Zero wallhack: caller only runs
+	// this on objects that already passed feel_vision raycast!
+	bool zone_os_actor_torch_beam(const CActor* actor, const Fvector& viewer_pos, float& out_beam_dot)
+	{
+		out_beam_dot = -1.0f;
+		if (!actor)
+			return false;
+		CActor* mut_actor = const_cast<CActor*>(actor);
+		PIItem slot_item = mut_actor->inventory().ItemFromSlot(TORCH_SLOT);
+		CTorch* torch = slot_item ? smart_cast<CTorch*>(slot_item) : nullptr;
+		if (!torch || !torch->torch_active())
+			return false;
+
+		Fvector cam_dir = mut_actor->cam_Active() ? mut_actor->cam_Active()->vDirection : mut_actor->Direction();
+		cam_dir.normalize_safe();
+		Fvector to_viewer;
+		to_viewer.sub(viewer_pos, actor->Position());
+		to_viewer.normalize_safe();
+		out_beam_dot = cam_dir.dotproduct(to_viewer);
+		return true;
+	}
+}
 
 #ifndef MASTER_GOLD
 #	include "actor.h"
@@ -332,8 +362,42 @@ float CVisualMemoryManager::object_visible_distance(const CGameObject* game_obje
 	min_view_distance *= current_state().m_min_view_distance;
 
 	float distance = (1.f - alpha / fov) * (max_view_distance - min_view_distance) + min_view_distance;
+	distance *= m_view_distance_factor;
 
-	return (distance * m_view_distance_factor);
+	// Zone OS Phase F9: honest atmospheric fog, actor stance/pose, and raycasted flashlight cone
+	if (g_ai_zone_os_honest_vision)
+	{
+		if (g_pGamePersistent && g_pGamePersistent->Environment().CurrentEnv)
+		{
+			float fog_cap = g_pGamePersistent->Environment().CurrentEnv->fog_distance * 0.92f;
+			if (fog_cap > 8.0f && distance > fog_cap)
+				distance = fog_cap;
+		}
+
+		if (const CActor* actor = smart_cast<const CActor*>(game_object))
+		{
+			const u32 mstate = actor->MovingState();
+			if ((mstate & mcCrouch) && (mstate & mcAccel))
+				distance *= 0.65f; // low crouch in grass/cover
+			else if (mstate & mcCrouch)
+				distance *= 0.82f;
+			else if (mstate & mcSprint)
+				distance *= 1.15f;
+
+			float beam_dot = -1.0f;
+			if (zone_os_actor_torch_beam(actor, eye_position, beam_dot))
+			{
+				if (beam_dot > 0.50f)
+					distance = _max(distance * 1.45f, 48.0f); // flashlight aimed right at NPC
+				else if (beam_dot > -0.15f)
+					distance = _max(distance * 1.18f, 28.0f); // visible side glare/beam
+				else
+					distance *= 1.05f; // minor spill behind actor's back
+			}
+		}
+	}
+
+	return distance;
 }
 
 float CVisualMemoryManager::object_luminocity(const CGameObject* game_object) const
@@ -341,6 +405,33 @@ float CVisualMemoryManager::object_luminocity(const CGameObject* game_object) co
 	if (!smart_cast<CEntityAlive const*>(game_object)) //Alundaio
 		return (1.f);
 	float luminocity = const_cast<CGameObject*>(game_object)->ROS()->get_luminocity();
+
+	// Zone OS Phase F9: honest crouch shadow signature & flashlight beam brightness
+	if (g_ai_zone_os_honest_vision)
+	{
+		if (const CActor* actor = smart_cast<const CActor*>(game_object))
+		{
+			const u32 mstate = actor->MovingState();
+			if ((mstate & mcCrouch) && (mstate & mcAccel))
+				luminocity *= 0.72f;
+			else if (mstate & mcCrouch)
+				luminocity *= 0.88f;
+
+			Fvector viewer_pos = m_object ? m_object->Position() : actor->Position();
+			float beam_dot = -1.0f;
+			if (zone_os_actor_torch_beam(actor, viewer_pos, beam_dot))
+			{
+				if (beam_dot > 0.50f)
+					luminocity += 0.85f;
+				else if (beam_dot > -0.15f)
+					luminocity += 0.35f;
+				else
+					luminocity += 0.10f;
+				clamp(luminocity, 0.001f, 2.0f);
+			}
+		}
+	}
+
 	float power = log(luminocity > .001f ? luminocity : .001f) * current_state().m_luminocity_factor;
 	return (exp(power));
 }
@@ -635,19 +726,38 @@ bool CVisualMemoryManager::visible(u32 _level_vertex_id, float yaw, float eye_fo
 float CVisualMemoryManager::feel_vision_mtl_transp(CObject* O, u32 element)
 {
 	float vis = 1.f;
+	SGameMtl* mtl = nullptr;
 	if (O)
 	{
 		IKinematics* V = smart_cast<IKinematics*>(O->Visual());
 		if (0 != V)
 		{
 			CBoneData& B = V->LL_GetData((u16)element);
-			vis = GMLib.GetMaterialByIdx(B.game_mtl_idx)->fVisTransparencyFactor;
+			mtl = GMLib.GetMaterialByIdx(B.game_mtl_idx);
 		}
 	}
 	else
 	{
 		CDB::TRI* T = Level().ObjectSpace.GetStaticTris() + element;
-		vis = GMLib.GetMaterialByIdx(T->material)->fVisTransparencyFactor;
+		mtl = GMLib.GetMaterialByIdx(T->material);
+	}
+	if (mtl)
+	{
+		vis = mtl->fVisTransparencyFactor;
+		// Zone OS Phase F9: stop AI X-raying through multi-layer bushes & dense foliage.
+		// Passable semi-transparent foliage materials attenuate vision rays realistically
+		// so 2+ bush layers drop cumulative transparency below vis_threshold.
+		if (g_ai_zone_os_honest_vision && vis > 0.01f && vis < 0.99f)
+		{
+			LPCSTR name = mtl->m_Name.c_str();
+			const bool is_foliage = mtl->Flags.test(SGameMtl::flPassable)
+				|| (name && (strstr(name, "bush") || strstr(name, "flora") || strstr(name, "leaf")
+					|| strstr(name, "tree_branch") || strstr(name, "grass") || strstr(name, "reed")));
+			if (is_foliage)
+			{
+				vis = _max(0.05f, vis * g_ai_zone_os_foliage_atten);
+			}
+		}
 	}
 	return vis;
 }

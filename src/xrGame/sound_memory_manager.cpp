@@ -28,6 +28,10 @@
 #include "movement_manager_space.h"
 #include "stalker_planner.h"
 #include "ai_sounds.h"
+#include "actor.h"
+
+extern int g_ai_zone_os_honest_vision;
+float g_ai_zone_os_sound_occlusion = 0.38f;
 
 #ifndef MASTER_GOLD
 #	include "actor.h"
@@ -185,15 +189,45 @@ void CSoundMemoryManager::feel_sound_new(CObject* object, int sound_type, CSound
 		sound_power *= m_world_factor;
 
 	VERIFY(_valid(sound_power));
+	// Zone OS Phase F9: fast static wall occlusion for actor stealth/item/step/suppressed sounds
+	if (g_ai_zone_os_honest_vision && object && smart_cast<const CActor*>(object))
+	{
+		const bool is_loud_shot = is_sound_type(sound_type, SOUND_TYPE_WEAPON_SHOOTING) && sound_power >= 0.75f;
+		if (!is_loud_shot)
+		{
+			Fvector eye_pos = self->Position();
+			eye_pos.y += 1.45f;
+			Fvector src_pos = position;
+			src_pos.y += 0.90f;
+			Fvector dir;
+			dir.sub(src_pos, eye_pos);
+			float dist = dir.magnitude();
+			if (dist > 1.5f && dist < 80.0f)
+			{
+				dir.div(dist);
+				if (Level().ObjectSpace.RayTest(eye_pos, dir, dist - 0.3f, collide::rqtStatic, NULL, self))
+				{
+					sound_power *= g_ai_zone_os_sound_occlusion;
+				}
+			}
+		}
+	}
+
 	if (sound_power >= m_sound_threshold)
 	{
 		if (is_sound_type(sound_type, SOUND_TYPE_WEAPON_SHOOTING))
 		{
-			// this is fake!
+			// Zone OS Phase F9: remove telepathic wallhack hit-memory injection from distant unseen shots.
+			// Sound memory still records LKP for honest investigation; hit memory only fires on LOS or <= 18m.
 			CEntityAlive* _entity_alive = smart_cast<CEntityAlive*>(object);
-			if (_entity_alive && (self->ID() != _entity_alive->ID()) && (_entity_alive->g_Team() != entity_alive->
-				g_Team()))
-				m_object->memory().hit().add(_entity_alive);
+			if (_entity_alive && (self->ID() != _entity_alive->ID()) && (_entity_alive->g_Team() != entity_alive->g_Team()))
+			{
+				const bool allow_hit_mem = !g_ai_zone_os_honest_vision
+					|| m_object->memory().visual().visible_now(_entity_alive)
+					|| (self->Position().distance_to_sqr(_entity_alive->Position()) <= 324.f);
+				if (allow_hit_mem)
+					m_object->memory().hit().add(_entity_alive);
+			}
 		}
 		if (!m_stalker || !m_stalker->memory().enemy().selected())
 			add(object, sound_type, position, sound_power);

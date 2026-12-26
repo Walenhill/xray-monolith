@@ -2996,5 +2996,21 @@ bool CScriptGameObject::inside_anomaly()
 	}
 	return stalker->inside_anomaly();
 }
+
+void CScriptGameObject::set_suppression(float v)
+{
+	auto stalker = smart_cast<CAI_Stalker*>(&object());
+	if (!stalker)
+		return;
+	stalker->set_suppression(v);
+}
+
+float CScriptGameObject::get_suppression()
+{
+	auto stalker = smart_cast<CAI_Stalker*>(&object());
+	if (!stalker)
+		return 0.0f;
+	return stalker->get_suppression();
+}
 #endif
 //-Alundaio
